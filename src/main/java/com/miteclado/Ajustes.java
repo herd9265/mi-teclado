@@ -46,6 +46,8 @@ public class Ajustes extends Activity {
         prueba.setHint("Escribe aquí para probar");
         pantalla.addView(prueba);
 
+        Diseno.botones(this, pantalla);
+
         setContentView(pantalla);
     }
 
