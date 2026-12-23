@@ -97,22 +97,11 @@ public class TecladoService extends InputMethodService {
 
     private void pintar() {
         teclas.removeAllViews();
-        String[] filas = simbolos
-            ? new String[] {
-                "1 2 3 4 5 6 7 8 9 0",
-                "@ # $ % & - + ( ) /",
-                "¿ ? ¡ ! \" ' : ; ⌫",
-                "ABC , espacio . ↵" }
-            : new String[] {
-                "q w e r t y u i o p",
-                "a s d f g h j k l ñ",
-                "⇧ z x c v b n m ⌫",
-                "123 , espacio . ↵" };
-
-        for (String fila : filas) {
+        for (String fila : Diseno.filas(this, simbolos)) {
             LinearLayout linea = new LinearLayout(this);
             teclas.addView(linea, new LinearLayout.LayoutParams(-1, 0, 1));
-            for (String k : fila.split(" ")) {
+            for (String k : fila.trim().split("\\s+")) {
+                if (k.isEmpty()) continue;
                 linea.addView(tecla(k), new LinearLayout.LayoutParams(
                     0, -1, k.equals("espacio") ? 4 : 1));
             }
@@ -124,12 +113,10 @@ public class TecladoService extends InputMethodService {
         String texto = mayus && k.length() == 1 ? k.toUpperCase() : k;
         t.setText(texto);
         t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(k.length() > 1 ? 14 : 22);
+        t.setTextSize(k.codePointCount(0, k.length()) > 1 ? 14 : 22);
         t.setGravity(Gravity.CENTER);
 
         GradientDrawable forma = new GradientDrawable();
-        forma.setColor(0x66000000);
-        forma.setCornerRadius(dp(8));
         t.setBackground(new InsetDrawable(forma, dp(2)));
         Diseno.aplicar(this, t, forma);
 
