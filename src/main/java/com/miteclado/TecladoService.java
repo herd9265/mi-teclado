@@ -4,6 +4,7 @@ import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
@@ -63,6 +64,7 @@ public class TecladoService extends InputMethodService {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         cargarFondo();
+        pintar();
     }
 
     private void cargarFondo() {
@@ -116,7 +118,8 @@ public class TecladoService extends InputMethodService {
         GradientDrawable forma = new GradientDrawable();
         forma.setColor(0x66000000);
         forma.setCornerRadius(dp(8));
-        t.setBackground(new android.graphics.drawable.InsetDrawable(forma, dp(2)));
+        t.setBackground(new InsetDrawable(forma, dp(2)));
+        Diseno.aplicar(this, t, forma);
 
         if (k.equals("⌫")) {
             t.setOnTouchListener((v, e) -> {
