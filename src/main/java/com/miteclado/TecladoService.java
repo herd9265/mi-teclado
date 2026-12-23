@@ -9,7 +9,10 @@ import android.graphics.drawable.InsetDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -21,6 +24,9 @@ import android.widget.TextView;
 import java.io.File;
 
 public class TecladoService extends InputMethodService {
+
+    private static final String LETRAS = "qwertyuiopasdfghjklñzxcvbnm,.";
+    private static final String ATAJOS = "1234567890@#&*-+=()%_$\"':;/!?";
 
     private ImageView fondo;
     private LinearLayout teclas;
@@ -123,10 +129,25 @@ public class TecladoService extends InputMethodService {
         }
     }
 
+    private String atajo(String k) {
+        if (simbolos || emojis || k.length() != 1) return null;
+        int i = LETRAS.indexOf(k);
+        return i < 0 ? null : ATAJOS.substring(i, i + 1);
+    }
+
     private View tecla(String k) {
         TextView t = new TextView(this);
         String texto = mayus && k.length() == 1 ? k.toUpperCase() : k;
-        t.setText(texto);
+        String atajo = atajo(k);
+
+        if (atajo == null) {
+            t.setText(texto);
+        } else {
+            SpannableString s = new SpannableString(atajo + "\n" + texto);
+            s.setSpan(new RelativeSizeSpan(0.55f), 0, atajo.length(), 0);
+            t.setText(s);
+        }
+        t.setIncludeFontPadding(false);
         t.setTextColor(0xFFFFFFFF);
         t.setTextSize(k.codePointCount(0, k.length()) > 1 ? 14 : 22);
         t.setGravity(Gravity.CENTER);
@@ -135,30 +156,58 @@ public class TecladoService extends InputMethodService {
         t.setBackground(new InsetDrawable(forma, dp(2)));
         Diseno.aplicar(this, t, forma);
 
-        if (k.equals("⌫")) {
-            t.setOnTouchListener((v, e) -> {
-                if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-                    handler.postDelayed(borrar, 400);
-                } else if (e.getAction() == MotionEvent.ACTION_UP
-                        || e.getAction() == MotionEvent.ACTION_CANCEL) {
-                    handler.removeCallbacks(borrar);
+        int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
+
+        t.setOnTouchListener(new View.OnTouchListener() {
+            private float inicioY;
+            private boolean hecho;
+            private final Runnable largo = new Runnable() {
+                public void run() {
+                    hecho = true;
+                    vibrar(t);
+                    pulsar(atajo, atajo);
+                }
+            };
+
+            public boolean onTouch(View v, MotionEvent e) {
+                int accion = e.getAction();
+                if (accion == MotionEvent.ACTION_DOWN) {
+                    hecho = false;
+                    inicioY = e.getY();
+                    vibrar(v);
+                    v.animate().scaleX(0.82f).scaleY(0.82f)
+                        .alpha(0.6f).setDuration(50);
+                    if (k.equals("⌫")) {
+                        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                        handler.postDelayed(borrar, 400);
+                    } else if (atajo != null) {
+                        handler.postDelayed(largo, 350);
+                    }
+                } else if (accion == MotionEvent.ACTION_UP
+                        || accion == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .alpha(1f).setDuration(120);
+                    handler.removeCallbacks(largo);
+                    if (k.equals("⌫")) {
+                        handler.removeCallbacks(borrar);
+                    } else if (accion == MotionEvent.ACTION_UP && !hecho) {
+                        if (vocal >= 0 && inicioY - e.getY() > dp(20)) {
+                            String tilde =
+                                "áéíóú".substring(vocal, vocal + 1);
+                            pulsar(k, mayus ? tilde.toUpperCase() : tilde);
+                        } else {
+                            pulsar(k, texto);
+                        }
+                    }
                 }
                 return true;
-            });
-        } else {
-            t.setOnClickListener(v -> pulsar(k, texto));
-            int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
-            if (vocal >= 0) {
-                String tilde = "áéíóú".substring(vocal, vocal + 1);
-                String letra = mayus ? tilde.toUpperCase() : tilde;
-                t.setOnLongClickListener(v -> {
-                    pulsar(k, letra);
-                    return true;
-                });
             }
-        }
+        });
         return t;
+    }
+
+    private void vibrar(View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
     }
 
     private void pulsar(String k, String texto) {
