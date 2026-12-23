@@ -1,5 +1,6 @@
 package com.miteclado;
 
+import android.content.SharedPreferences;
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.Drawable;
@@ -26,6 +27,7 @@ public class TecladoService extends InputMethodService {
     private boolean mayus = false;
     private boolean simbolos = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private SharedPreferences.OnSharedPreferenceChangeListener alCambiar;
 
     private final Runnable borrar = new Runnable() {
         public void run() {
@@ -36,6 +38,16 @@ public class TecladoService extends InputMethodService {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        alCambiar = (datos, clave) -> {
+            if (teclas != null) pintar();
+        };
+        getSharedPreferences("diseno", 0)
+            .registerOnSharedPreferenceChangeListener(alCambiar);
     }
 
     @Override
