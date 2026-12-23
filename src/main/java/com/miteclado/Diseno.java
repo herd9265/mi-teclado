@@ -29,6 +29,11 @@ public class Diseno {
         return datos(c).getInt("anim", 0);
     }
 
+    static int alto(Context c) {
+        int[] altos = {220, 260, 300, 340};
+        return altos[datos(c).getInt("alto", 1)];
+    }
+
     static String[] filas(Context c, boolean simbolos) {
         if (simbolos) {
             return new String[] {
@@ -68,6 +73,8 @@ public class Diseno {
             "Redondeadas", "Cuadradas", "Píldora"});
         lista(a, pantalla, "Animación al pulsar", "anim", new String[] {
             "Globo", "Encoger", "Ambas"});
+        lista(a, pantalla, "Tamaño del teclado", "alto", new String[] {
+            "Pequeño", "Normal", "Grande", "Muy grande"});
         boton(a, pantalla, "Editar símbolos", () -> editar(a));
         boton(a, pantalla, "Poner o quitar fila de números", () ->
             datos(a).edit().putBoolean("numeros",
