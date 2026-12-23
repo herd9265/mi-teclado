@@ -20,6 +20,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 import java.io.File;
 
@@ -27,6 +28,7 @@ public class TecladoService extends InputMethodService {
 
     private static final String LETRAS = "qwertyuiopasdfghjklñzxcvbnm,.";
     private static final String ATAJOS = "1234567890@#&*-+=()%_$\"':;/!?";
+    private static final String[] SIGNOS = {"!", "¿", "¡", ",", ".", "?"};
 
     private ImageView fondo;
     private LinearLayout teclas;
@@ -135,6 +137,32 @@ public class TecladoService extends InputMethodService {
         return i < 0 ? null : ATAJOS.substring(i, i + 1);
     }
 
+    private TextView burbuja(String texto) {
+        TextView b = new TextView(this);
+        b.setText(texto);
+        b.setTextSize(28);
+        b.setTextColor(0xFF1E222B);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        b.setPadding(0, dp(8), 0, 0);
+        GradientDrawable forma = new GradientDrawable();
+        forma.setColor(0xFFF1F3F6);
+        forma.setCornerRadius(dp(8));
+        b.setBackground(forma);
+        return b;
+    }
+
+    private PopupWindow globo(View tecla, View dentro, int ancho, int x) {
+        int[] pos = new int[2];
+        tecla.getLocationInWindow(pos);
+        PopupWindow p = new PopupWindow(dentro, ancho,
+            tecla.getHeight() * 2);
+        p.setClippingEnabled(false);
+        p.setTouchable(false);
+        p.showAtLocation(tecla, Gravity.NO_GRAVITY,
+            x, pos[1] - tecla.getHeight());
+        return p;
+    }
+
     private View tecla(String k) {
         TextView t = new TextView(this);
         String texto = mayus && k.length() == 1 ? k.toUpperCase() : k;
@@ -157,44 +185,124 @@ public class TecladoService extends InputMethodService {
         Diseno.aplicar(this, t, forma);
 
         int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
+        String tilde = vocal < 0 ? null
+            : (mayus ? "ÁÉÍÓÚ" : "áéíóú").substring(vocal, vocal + 1);
+        boolean conGlobo = k.codePointCount(0, k.length()) == 1
+            && !"⇧⌫↵☺".contains(k);
+        int anim = Diseno.animacion(this);
 
         t.setOnTouchListener(new View.OnTouchListener() {
             private float inicioY;
-            private boolean hecho;
+            private String larga;
+            private PopupWindow ventana;
+            private TextView[] opciones;
+            private int elegida;
+            private int izquierda;
+
             private final Runnable largo = new Runnable() {
                 public void run() {
-                    hecho = true;
                     vibrar(t);
-                    pulsar(atajo, atajo);
+                    if (k.equals(".")) {
+                        fila();
+                    } else {
+                        larga = atajo;
+                        if (ventana != null) {
+                            ((TextView) ventana.getContentView())
+                                .setText(atajo);
+                        }
+                    }
                 }
             };
+
+            private void cerrar() {
+                if (ventana != null) ventana.dismiss();
+                ventana = null;
+            }
+
+            private void fila() {
+                cerrar();
+                LinearLayout caja = new LinearLayout(TecladoService.this);
+                opciones = new TextView[SIGNOS.length];
+                for (int i = 0; i < SIGNOS.length; i++) {
+                    opciones[i] = burbuja(SIGNOS[i]);
+                    caja.addView(opciones[i],
+                        new LinearLayout.LayoutParams(0, -1, 1));
+                }
+                int[] pos = new int[2];
+                t.getLocationInWindow(pos);
+                int ancho = t.getWidth() * SIGNOS.length;
+                izquierda = Math.max(0, Math.min(
+                    pos[0] - t.getWidth() * 4,
+                    teclas.getWidth() - ancho));
+                marcar(4);
+                ventana = globo(t, caja, ancho, izquierda);
+            }
+
+            private void marcar(int n) {
+                elegida = n;
+                for (int i = 0; i < opciones.length; i++) {
+                    opciones[i].getBackground().setTint(
+                        i == n ? 0xFF262A33 : 0xFFF1F3F6);
+                    opciones[i].setTextColor(
+                        i == n ? 0xFFFFFFFF : 0xFF1E222B);
+                }
+            }
 
             public boolean onTouch(View v, MotionEvent e) {
                 int accion = e.getAction();
                 if (accion == MotionEvent.ACTION_DOWN) {
-                    hecho = false;
+                    larga = null;
+                    opciones = null;
                     inicioY = e.getY();
                     vibrar(v);
-                    v.animate().scaleX(0.82f).scaleY(0.82f)
-                        .alpha(0.6f).setDuration(50);
+                    if (conGlobo && anim != 1) {
+                        int[] pos = new int[2];
+                        v.getLocationInWindow(pos);
+                        ventana = globo(v, burbuja(texto),
+                            v.getWidth(), pos[0]);
+                    }
+                    if (anim != 0 || !conGlobo) {
+                        v.animate().scaleX(0.82f).scaleY(0.82f)
+                            .alpha(0.6f).setDuration(50);
+                    }
                     if (k.equals("⌫")) {
                         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
                         handler.postDelayed(borrar, 400);
                     } else if (atajo != null) {
                         handler.postDelayed(largo, 350);
                     }
+                } else if (accion == MotionEvent.ACTION_MOVE) {
+                    boolean arriba = inicioY - e.getY() > dp(20);
+                    if (opciones != null) {
+                        int[] pos = new int[2];
+                        v.getLocationInWindow(pos);
+                        int n = (int) ((pos[0] + e.getX() - izquierda)
+                            / v.getWidth());
+                        marcar(Math.max(0,
+                            Math.min(SIGNOS.length - 1, n)));
+                    } else if (tilde != null && larga == null) {
+                        if (arriba) handler.removeCallbacks(largo);
+                        if (ventana != null) {
+                            ((TextView) ventana.getContentView())
+                                .setText(arriba ? tilde : texto);
+                        }
+                    }
                 } else if (accion == MotionEvent.ACTION_UP
                         || accion == MotionEvent.ACTION_CANCEL) {
                     v.animate().scaleX(1f).scaleY(1f)
                         .alpha(1f).setDuration(120);
                     handler.removeCallbacks(largo);
+                    cerrar();
                     if (k.equals("⌫")) {
                         handler.removeCallbacks(borrar);
-                    } else if (accion == MotionEvent.ACTION_UP && !hecho) {
-                        if (vocal >= 0 && inicioY - e.getY() > dp(20)) {
-                            String tilde =
-                                "áéíóú".substring(vocal, vocal + 1);
-                            pulsar(k, mayus ? tilde.toUpperCase() : tilde);
+                    } else if (accion == MotionEvent.ACTION_UP) {
+                        if (opciones != null) {
+                            pulsar(SIGNOS[elegida], SIGNOS[elegida]);
+                        } else if (larga != null) {
+                            pulsar(larga, larga);
+                        } else if (tilde != null
+                                && inicioY - e.getY() > dp(20)) {
+                            pulsar(k, tilde);
                         } else {
                             pulsar(k, texto);
                         }
