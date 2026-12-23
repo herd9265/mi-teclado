@@ -6,13 +6,39 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class Diseno {
 
+    private static final String[] BASE = {
+        "1 2 3 4 5 6 7 8 9 0",
+        "@ # $ % & - + ( ) /",
+        "¿ ? ¡ ! \" ' : ;"};
+
     private static SharedPreferences datos(Context c) {
         return c.getSharedPreferences("diseno", 0);
+    }
+
+    private static String simbolo(Context c, int i) {
+        return datos(c).getString("s" + i, BASE[i]);
+    }
+
+    static String[] filas(Context c, boolean simbolos) {
+        if (simbolos) {
+            return new String[] {
+                simbolo(c, 0), simbolo(c, 1), simbolo(c, 2) + " ⌫",
+                "ABC , espacio . ↵"};
+        }
+        String[] letras = {
+            "q w e r t y u i o p",
+            "a s d f g h j k l ñ",
+            "⇧ z x c v b n m ⌫",
+            "123 , espacio . ↵"};
+        if (!datos(c).getBoolean("numeros", false)) return letras;
+        return new String[] {"1 2 3 4 5 6 7 8 9 0",
+            letras[0], letras[1], letras[2], letras[3]};
     }
 
     static void aplicar(Context c, TextView t, GradientDrawable forma) {
@@ -31,22 +57,58 @@ public class Diseno {
     }
 
     static void botones(Activity a, LinearLayout pantalla) {
-        boton(a, pantalla, "Color de teclas", "color", new String[] {
+        lista(a, pantalla, "Color de teclas", "color", new String[] {
             "Oscuro", "Sin fondo", "Cristal",
             "Neón rojo", "Neón azul", "Blanco"});
-        boton(a, pantalla, "Forma de teclas", "forma", new String[] {
+        lista(a, pantalla, "Forma de teclas", "forma", new String[] {
             "Redondeadas", "Cuadradas", "Píldora"});
+        boton(a, pantalla, "Editar símbolos", () -> editar(a));
+        boton(a, pantalla, "Poner o quitar fila de números", () ->
+            datos(a).edit().putBoolean("numeros",
+                !datos(a).getBoolean("numeros", false)).apply());
+    }
+
+    private static void editar(Activity a) {
+        LinearLayout caja = new LinearLayout(a);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        EditText[] campos = new EditText[3];
+        for (int i = 0; i < 3; i++) {
+            campos[i] = new EditText(a);
+            campos[i].setText(simbolo(a, i));
+            caja.addView(campos[i]);
+        }
+        new AlertDialog.Builder(a)
+            .setTitle("Separa cada símbolo con un espacio")
+            .setView(caja)
+            .setPositiveButton("Guardar", (d, w) -> {
+                SharedPreferences.Editor e = datos(a).edit();
+                for (int i = 0; i < 3; i++) {
+                    e.putString("s" + i,
+                        campos[i].getText().toString().trim());
+                }
+                e.apply();
+            })
+            .setNeutralButton("Restablecer", (d, w) ->
+                datos(a).edit().remove("s0").remove("s1")
+                    .remove("s2").apply())
+            .setNegativeButton("Cancelar", null)
+            .show();
+    }
+
+    private static void lista(Activity a, LinearLayout pantalla,
+            String titulo, String clave, String[] opciones) {
+        boton(a, pantalla, titulo, () -> new AlertDialog.Builder(a)
+            .setTitle(titulo)
+            .setItems(opciones, (d, i) ->
+                datos(a).edit().putInt(clave, i).apply())
+            .show());
     }
 
     private static void boton(Activity a, LinearLayout pantalla,
-            String titulo, String clave, String[] opciones) {
+            String titulo, Runnable accion) {
         Button b = new Button(a);
         b.setText(titulo);
-        b.setOnClickListener(v -> new AlertDialog.Builder(a)
-            .setTitle(titulo)
-            .setItems(opciones, (dialogo, i) ->
-                datos(a).edit().putInt(clave, i).apply())
-            .show());
+        b.setOnClickListener(v -> accion.run());
         pantalla.addView(b);
     }
 }
