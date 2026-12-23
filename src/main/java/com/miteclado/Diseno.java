@@ -25,6 +25,10 @@ public class Diseno {
         return datos(c).getString("s" + i, BASE[i]);
     }
 
+    static int animacion(Context c) {
+        return datos(c).getInt("anim", 0);
+    }
+
     static String[] filas(Context c, boolean simbolos) {
         if (simbolos) {
             return new String[] {
@@ -62,6 +66,8 @@ public class Diseno {
             "Neón rojo", "Neón azul", "Blanco"});
         lista(a, pantalla, "Forma de teclas", "forma", new String[] {
             "Redondeadas", "Cuadradas", "Píldora"});
+        lista(a, pantalla, "Animación al pulsar", "anim", new String[] {
+            "Globo", "Encoger", "Ambas"});
         boton(a, pantalla, "Editar símbolos", () -> editar(a));
         boton(a, pantalla, "Poner o quitar fila de números", () ->
             datos(a).edit().putBoolean("numeros",
