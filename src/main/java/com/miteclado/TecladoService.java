@@ -9,6 +9,7 @@ import android.graphics.drawable.InsetDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.text.SpannableString;
 import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
@@ -17,6 +18,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -84,8 +86,46 @@ public class TecladoService extends InputMethodService {
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        mayus = false;
         cargarFondo();
         pintar();
+        autoMayus();
+    }
+
+    @Override
+    public void onUpdateSelection(int a, int b, int c, int d,
+            int e, int f) {
+        super.onUpdateSelection(a, b, c, d, e, f);
+        autoMayus();
+    }
+
+    private boolean especial() {
+        EditorInfo info = getCurrentInputEditorInfo();
+        if (info == null) return true;
+        int tipo = info.inputType;
+        if ((tipo & InputType.TYPE_MASK_CLASS)
+                != InputType.TYPE_CLASS_TEXT) return true;
+        int v = tipo & InputType.TYPE_MASK_VARIATION;
+        return v == InputType.TYPE_TEXT_VARIATION_URI
+            || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+            || v == InputType.TYPE_TEXT_VARIATION_PASSWORD
+            || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+    }
+
+    private void autoMayus() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || teclas == null || especial()) return;
+        CharSequence antes = ic.getTextBeforeCursor(3, 0);
+        if (antes == null) return;
+        String s = antes.toString();
+        boolean toca = s.isEmpty() || s.endsWith("\n")
+            || s.matches("(?s).*[.!?] +");
+        if (toca != mayus) {
+            mayus = toca;
+            pintar();
+        }
     }
 
     private void cargarFondo() {
@@ -119,6 +159,11 @@ public class TecladoService extends InputMethodService {
     }
 
     private void pintar() {
+        int alto = dp(Diseno.alto(this));
+        fondo.getLayoutParams().height = alto;
+        teclas.getLayoutParams().height = alto;
+        fondo.requestLayout();
+        teclas.requestLayout();
         teclas.removeAllViews();
         for (String fila : filas()) {
             LinearLayout linea = new LinearLayout(this);
@@ -273,6 +318,93 @@ public class TecladoService extends InputMethodService {
                     }
                 } else if (accion == MotionEvent.ACTION_MOVE) {
                     boolean arriba = inicioY - e.getY() > dp(20);
+                    if (opciones != null) {
+                        int[] pos = new int[2];
+                        v.getLocationInWindow(pos);
+                        int n = (int) ((pos[0] + e.getX() - izquierda)
+                            / v.getWidth());
+                        marcar(Math.max(0,
+                            Math.min(SIGNOS.length - 1, n)));
+                    } else if (tilde != null && larga == null) {
+                        if (arriba) handler.removeCallbacks(largo);
+                        if (ventana != null) {
+                            ((TextView) ventana.getContentView())
+                                .setText(arriba ? tilde : texto);
+                        }
+                    }
+                } else if (accion == MotionEvent.ACTION_UP
+                        || accion == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .alpha(1f).setDuration(120);
+                    handler.removeCallbacks(largo);
+                    cerrar();
+                    if (k.equals("⌫")) {
+                        handler.removeCallbacks(borrar);
+                    } else if (accion == MotionEvent.ACTION_UP) {
+                        if (opciones != null) {
+                            pulsar(SIGNOS[elegida], SIGNOS[elegida]);
+                        } else if (larga != null) {
+                            pulsar(larga, larga);
+                        } else if (tilde != null
+                                && inicioY - e.getY() > dp(20)) {
+                            pulsar(k, tilde);
+                        } else {
+                            pulsar(k, texto);
+                        }
+                    }
+                }
+                return true;
+            }
+        });
+        return t;
+    }
+
+    private void vibrar(View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+
+    private void escribir(String s) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        boolean signo = s.equals(".") || s.equals(",");
+        if (!especial()) {
+            CharSequence dos = ic.getTextBeforeCursor(2, 0);
+            boolean trasSigno = dos != null
+                && dos.toString().matches("[.,] ");
+            if (trasSigno && s.equals(" ")) return;
+            if (signo) {
+                if (trasSigno) ic.deleteSurroundingText(1, 0);
+                CharSequence uno = ic.getTextBeforeCursor(1, 0);
+                boolean numero = uno != null && uno.length() == 1
+                    && Character.isDigit(uno.charAt(0));
+                if (!numero) s += " ";
+            }
+        }
+        ic.commitText(s, 1);
+    }
+
+    private void pulsar(String k, String texto) {
+        if (k.equals("⇧")) {
+            mayus = !mayus;
+            pintar();
+        } else if (k.equals("☺")) {
+            emojis = true;
+            pintar();
+        } else if (k.equals("123") || k.equals("ABC")) {
+            simbolos = !emojis && !simbolos;
+            emojis = false;
+            pintar();
+        } else if (k.equals("↵")) {
+            sendKeyChar('\n');
+        } else {
+            if (mayus) {
+                mayus = false;
+                pintar();
+            }
+            escribir(k.equals("espacio") ? " " : texto);
+        }
+    }
+});
                     if (opciones != null) {
                         int[] pos = new int[2];
                         v.getLocationInWindow(pos);
