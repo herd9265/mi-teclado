@@ -404,6 +404,132 @@ public class TecladoService extends InputMethodService {
             escribir(k.equals("espacio") ? " " : texto);
         }
     }
+}));
+                marcar(4);
+                ventana = globo(t, caja, ancho, izquierda);
+            }
+
+            private void marcar(int n) {
+                elegida = n;
+                for (int i = 0; i < opciones.length; i++) {
+                    opciones[i].getBackground().setTint(
+                        i == n ? 0xFF262A33 : 0xFFF1F3F6);
+                    opciones[i].setTextColor(
+                        i == n ? 0xFFFFFFFF : 0xFF1E222B);
+                }
+            }
+
+            public boolean onTouch(View v, MotionEvent e) {
+                int accion = e.getAction();
+                if (accion == MotionEvent.ACTION_DOWN) {
+                    larga = null;
+                    opciones = null;
+                    inicioY = e.getY();
+                    vibrar(v);
+                    if (conGlobo && anim != 1) {
+                        int[] pos = new int[2];
+                        v.getLocationInWindow(pos);
+                        ventana = globo(v, burbuja(texto),
+                            v.getWidth(), pos[0]);
+                    }
+                    if (anim != 0 || !conGlobo) {
+                        v.animate().scaleX(0.82f).scaleY(0.82f)
+                            .alpha(0.6f).setDuration(50);
+                    }
+                    if (k.equals("⌫")) {
+                        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                        handler.postDelayed(borrar, 400);
+                    } else if (atajo != null) {
+                        handler.postDelayed(largo, 350);
+                    }
+                } else if (accion == MotionEvent.ACTION_MOVE) {
+                    boolean arriba = inicioY - e.getY() > dp(20);
+                    if (opciones != null) {
+                        int[] pos = new int[2];
+                        v.getLocationInWindow(pos);
+                        int n = (int) ((pos[0] + e.getX() - izquierda)
+                            / v.getWidth());
+                        marcar(Math.max(0,
+                            Math.min(SIGNOS.length - 1, n)));
+                    } else if (tilde != null && larga == null) {
+                        if (arriba) handler.removeCallbacks(largo);
+                        if (ventana != null) {
+                            ((TextView) ventana.getContentView())
+                                .setText(arriba ? tilde : texto);
+                        }
+                    }
+                } else if (accion == MotionEvent.ACTION_UP
+                        || accion == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .alpha(1f).setDuration(120);
+                    handler.removeCallbacks(largo);
+                    cerrar();
+                    if (k.equals("⌫")) {
+                        handler.removeCallbacks(borrar);
+                    } else if (accion == MotionEvent.ACTION_UP) {
+                        if (opciones != null) {
+                            pulsar(SIGNOS[elegida], SIGNOS[elegida]);
+                        } else if (larga != null) {
+                            pulsar(larga, larga);
+                        } else if (tilde != null
+                                && inicioY - e.getY() > dp(20)) {
+                            pulsar(k, tilde);
+                        } else {
+                            pulsar(k, texto);
+                        }
+                    }
+                }
+                return true;
+            }
+        });
+        return t;
+    }
+
+    private void vibrar(View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+
+    private void escribir(String s) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        boolean signo = s.equals(".") || s.equals(",");
+        if (!especial()) {
+            CharSequence dos = ic.getTextBeforeCursor(2, 0);
+            boolean trasSigno = dos != null
+                && dos.toString().matches("[.,] ");
+            if (trasSigno && s.equals(" ")) return;
+            if (signo) {
+                if (trasSigno) ic.deleteSurroundingText(1, 0);
+                CharSequence uno = ic.getTextBeforeCursor(1, 0);
+                boolean numero = uno != null && uno.length() == 1
+                    && Character.isDigit(uno.charAt(0));
+                if (!numero) s += " ";
+            }
+        }
+        ic.commitText(s, 1);
+    }
+
+    private void pulsar(String k, String texto) {
+        if (k.equals("⇧")) {
+            mayus = !mayus;
+            pintar();
+        } else if (k.equals("☺")) {
+            emojis = true;
+            pintar();
+        } else if (k.equals("123") || k.equals("ABC")) {
+            simbolos = !emojis && !simbolos;
+            emojis = false;
+            pintar();
+        } else if (k.equals("↵")) {
+            sendKeyChar('\n');
+        } else {
+            if (mayus) {
+                mayus = false;
+                pintar();
+            }
+            escribir(k.equals("espacio") ? " " : texto);
+        }
+    }
 });
                     if (opciones != null) {
                         int[] pos = new int[2];
