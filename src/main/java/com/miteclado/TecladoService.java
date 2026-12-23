@@ -26,6 +26,7 @@ public class TecladoService extends InputMethodService {
     private LinearLayout teclas;
     private boolean mayus = false;
     private boolean simbolos = false;
+    private boolean emojis = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences.OnSharedPreferenceChangeListener alCambiar;
 
@@ -95,9 +96,23 @@ public class TecladoService extends InputMethodService {
         }
     }
 
+    private String[] filas() {
+        if (emojis) {
+            return new String[] {
+                "😀 😂 🤣 😊 😍 🥰 😘 😎",
+                "😭 😢 😡 🤔 😴 🙄 😅 😉",
+                "👍 👎 👏 🙏 💪 🔥 💯 🎉",
+                "💔 💀 👀 🤝 🕷 🎮 ⚽ ⌫",
+                "ABC espacio ↵" };
+        }
+        String[] f = Diseno.filas(this, simbolos);
+        f[f.length - 1] = f[f.length - 1].replaceFirst(",", "☺ ,");
+        return f;
+    }
+
     private void pintar() {
         teclas.removeAllViews();
-        for (String fila : Diseno.filas(this, simbolos)) {
+        for (String fila : filas()) {
             LinearLayout linea = new LinearLayout(this);
             teclas.addView(linea, new LinearLayout.LayoutParams(-1, 0, 1));
             for (String k : fila.trim().split("\\s+")) {
@@ -133,6 +148,15 @@ public class TecladoService extends InputMethodService {
             });
         } else {
             t.setOnClickListener(v -> pulsar(k, texto));
+            int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
+            if (vocal >= 0) {
+                String tilde = "áéíóú".substring(vocal, vocal + 1);
+                String letra = mayus ? tilde.toUpperCase() : tilde;
+                t.setOnLongClickListener(v -> {
+                    pulsar(k, letra);
+                    return true;
+                });
+            }
         }
         return t;
     }
@@ -141,8 +165,12 @@ public class TecladoService extends InputMethodService {
         if (k.equals("⇧")) {
             mayus = !mayus;
             pintar();
+        } else if (k.equals("☺")) {
+            emojis = true;
+            pintar();
         } else if (k.equals("123") || k.equals("ABC")) {
-            simbolos = !simbolos;
+            simbolos = !emojis && !simbolos;
+            emojis = false;
             pintar();
         } else if (k.equals("↵")) {
             sendKeyChar('\n');
