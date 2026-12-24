@@ -9,6 +9,11 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.graphics.Paint;
+import android.widget.ArrayAdapter;
+import android.widget.GridView;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodInfo;
@@ -26,6 +31,116 @@ public class TecladoExtras extends TecladoCorrector {
 
     private ScrollView panel;
     private LinearLayout lista;
+    private LinearLayout panelEmojis;
+    private GridView rejilla;
+    private View base;
+    private final ArrayList<ArrayList<String>> grupos = new ArrayList<>();
+    private static final String[] PESTANAS = {
+        "🕘", "😀", "👋", "🐶", "🍔", "🚗", "⚽", "💡", "🔣", "🏁"};
+
+    private void cargarEmojis() {
+        if (!grupos.isEmpty()) return;
+        Paint pincel = new Paint();
+        ArrayList<String> grupo = null;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                getAssets().open("emojis.txt"), "UTF-8"))) {
+            String linea;
+            while ((linea = r.readLine()) != null) {
+                if (linea.startsWith("# group:")) {
+                    grupo = null;
+                    if (!linea.contains("Component")) {
+                        grupo = new ArrayList<>();
+                        grupos.add(grupo);
+                    }
+                } else if (grupo != null && !linea.startsWith("#")
+                        && linea.contains("; fully-qualified")
+                        && !linea.contains("skin tone")) {
+                    StringBuilder e = new StringBuilder();
+                    String codigos = linea.substring(0, linea.indexOf(';'));
+                    for (String c : codigos.trim().split(" ")) {
+                        e.appendCodePoint(Integer.parseInt(c, 16));
+                    }
+                    if (pincel.hasGlyph(e.toString())) grupo.add(e.toString());
+                }
+            }
+        } catch (Exception e) {
+            grupos.clear();
+        }
+    }
+
+    private ArrayList<String> recientes() {
+        ArrayList<String> r = new ArrayList<>();
+        for (String e : getSharedPreferences("emojis", 0)
+                .getString("r", "").split(" ")) {
+            if (!e.isEmpty()) r.add(e);
+        }
+        return r;
+    }
+
+    private void usar(String emoji) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.commitText(emoji, 1);
+        ArrayList<String> r = recientes();
+        r.remove(emoji);
+        r.add(0, emoji);
+        while (r.size() > 32) r.remove(32);
+        getSharedPreferences("emojis", 0).edit()
+            .putString("r", String.join(" ", r)).apply();
+    }
+
+    private void mostrarGrupo(int n) {
+        ArrayList<String> datos = n == 0 ? recientes()
+            : n <= grupos.size() ? grupos.get(n - 1) : new ArrayList<>();
+        rejilla.setAdapter(new ArrayAdapter<String>(this, 0, datos) {
+            @Override
+            public View getView(int i, View vieja, ViewGroup padre) {
+                TextView t = vieja == null ? texto("", 26) : (TextView) vieja;
+                t.setPadding(0, px(6), 0, px(6));
+                t.setGravity(Gravity.CENTER);
+                t.setText(getItem(i));
+                return t;
+            }
+        });
+    }
+
+    private void abrirEmojis() {
+        cargarEmojis();
+        panelEmojis.getLayoutParams().height = base.getHeight()
+            - ((ViewGroup) base).getChildAt(1).getPaddingBottom();
+        panelEmojis.setVisibility(View.VISIBLE);
+        panelEmojis.requestLayout();
+        mostrarGrupo(recientes().isEmpty() ? 1 : 0);
+    }
+
+    private LinearLayout crearPanelEmojis() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setBackgroundColor(0xFF1B1D22);
+        rejilla = new GridView(this);
+        rejilla.setNumColumns(8);
+        rejilla.setOnItemClickListener((a, v, i, id) ->
+            usar(((TextView) v).getText().toString()));
+        p.addView(rejilla, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout abajo = new LinearLayout(this);
+        for (int i = -1; i <= PESTANAS.length; i++) {
+            int n = i;
+            String s = i < 0 ? "ABC"
+                : i == PESTANAS.length ? "⌫" : PESTANAS[i];
+            TextView t = texto(s, i < 0 ? 13 : 18);
+            t.setPadding(0, 0, 0, 0);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(v -> {
+                if (n < 0) p.setVisibility(View.GONE);
+                else if (n == PESTANAS.length) {
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                } else mostrarGrupo(n);
+            });
+            abajo.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+        p.addView(abajo, new LinearLayout.LayoutParams(-1, px(42)));
+        p.setVisibility(View.GONE);
+        return p;
+    }
 
     private int px(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -44,6 +159,7 @@ public class TecladoExtras extends TecladoCorrector {
                 case "🎤": nombre = "ic_emoji"; break;
             }
             if (nombre == null) return;
+            if (t.getText().toString().equals("☺")) t.setTag("emoji");
             int id = getResources().getIdentifier(
                 nombre, "drawable", getPackageName());
             if (id == 0) return;
@@ -52,12 +168,22 @@ public class TecladoExtras extends TecladoCorrector {
             t.setText("");
             t.setForeground(d);
             t.setForegroundGravity(Gravity.CENTER);
+            if (esTeclaEmoji(t)) {
+                t.setOnTouchListener((w, e) -> {
+                    if (e.getAction() == MotionEvent.ACTION_UP) abrirEmojis();
+                    return true;
+                });
+            }
         } else if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
                 iconos(g.getChildAt(i));
             }
         }
+    }
+
+    private boolean esTeclaEmoji(View t) {
+        return "emoji".equals(t.getTag());
     }
 
     private ClipboardManager portapapeles() {
@@ -199,6 +325,7 @@ public class TecladoExtras extends TecladoCorrector {
                     inicio = e.getX();
                     moviendo = false;
                     enEspacio = panel.getVisibility() != View.VISIBLE
+                        && panelEmojis.getVisibility() != View.VISIBLE
                         && sobreEspacio(this, e.getRawX(), e.getRawY());
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE
                         && enEspacio && Math.abs(e.getX() - inicio) > px(16)) {
@@ -231,6 +358,9 @@ public class TecladoExtras extends TecladoCorrector {
         panel.setVisibility(View.GONE);
         capa.addView(caja, new FrameLayout.LayoutParams(-1, -2));
         capa.addView(panel, new FrameLayout.LayoutParams(-1, 0));
+        base = caja;
+        panelEmojis = crearPanelEmojis();
+        capa.addView(panelEmojis, new FrameLayout.LayoutParams(-1, 0));
         capa.getViewTreeObserver().addOnPreDrawListener(() -> {
             iconos(capa);
             return true;
@@ -242,5 +372,6 @@ public class TecladoExtras extends TecladoCorrector {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         if (panel != null) panel.setVisibility(View.GONE);
+        if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
     }
 }
