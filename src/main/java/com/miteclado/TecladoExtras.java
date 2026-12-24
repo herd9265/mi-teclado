@@ -39,9 +39,9 @@ public class TecladoExtras extends TecladoCorrector {
                 case "⇧": nombre = "ic_mayus"; break;
                 case "⌫": nombre = "ic_borrar"; break;
                 case "↵": nombre = "ic_enter"; break;
-                case "☺": nombre = "ic_emoji"; break;
+                case "☺": nombre = "ic_voz"; break;
                 case "📋": nombre = "ic_portapapeles"; break;
-                case "🎤": nombre = "ic_voz"; break;
+                case "🎤": nombre = "ic_emoji"; break;
             }
             if (nombre == null) return;
             int id = getResources().getIdentifier(
