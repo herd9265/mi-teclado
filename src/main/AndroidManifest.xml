@@ -13,7 +13,7 @@
         </activity>
 
         <service
-            android:name=".TecladoService"
+            android:name=".TecladoCorrector"
             android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
