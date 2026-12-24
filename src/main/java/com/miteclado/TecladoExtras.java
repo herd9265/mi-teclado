@@ -208,25 +208,4 @@ public class TecladoExtras extends TecladoCorrector {
         super.onStartInputView(info, restarting);
         if (panel != null) panel.setVisibility(View.GONE);
     }
-}   private void elegir(TextView v) {
-        InputConnection ic = super.getCurrentInputConnection();
-        String s = v.getText().toString();
-        if (ic == null || s.isEmpty()) return;
-        if (s.startsWith("↶ ")) {
-            String vieja = original;
-            memoria().edit().putInt(vieja.toLowerCase(), 1).apply();
-            String fin = corregida.substring(corregida.length() - 1);
-            ic.deleteSurroundingText(corregida.length(), 0);
-            original = null;
-            ic.commitText(vieja + fin, 1);
-        } else {
-            CharSequence antes = ic.getTextBeforeCursor(60, 0);
-            String palabra = ultima(antes);
-            if (s.equalsIgnoreCase(palabra)) {
-                memoria().edit().putInt(s.toLowerCase(), 1).apply();
-            }
-            ic.deleteSurroundingText(palabra.length(), 0);
-            ic.commitText(s + " ", 1);
-        }
-    }
 }
