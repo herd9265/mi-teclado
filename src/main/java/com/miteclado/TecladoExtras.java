@@ -1,262 +1,214 @@
 package com.miteclado;
 
-import android.content.SharedPreferences;
-import android.text.InputType;
-import android.view.Gravity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
-import android.view.inputmethod.InputConnectionWrapper;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.InputMethodSubtype;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import android.widget.Toast;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
+import org.json.JSONArray;
 
-public class TecladoCorrector extends TecladoService {
+public class TecladoExtras extends TecladoCorrector {
 
-    private final HashMap<String, Integer> cuentas = new HashMap<>();
-    private final HashMap<String, String> acentos = new HashMap<>();
-    private final ArrayList<String> palabras = new ArrayList<>();
-    private final ArrayList<String> planas = new ArrayList<>();
-    private volatile boolean listo = false;
-    private final TextView[] huecos = new TextView[3];
-    private String original, corregida;
+    private ScrollView panel;
+    private LinearLayout lista;
+
+    private int px(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private ClipboardManager portapapeles() {
+        return (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        new Thread(() -> {
-            try (BufferedReader r = new BufferedReader(
-                    new InputStreamReader(
-                        getAssets().open("es.txt"), "UTF-8"))) {
-                String linea;
-                while ((linea = r.readLine()) != null) {
-                    String[] p = linea.split(" ");
-                    if (p.length < 2) continue;
-                    int n = Integer.parseInt(p[1]);
-                    String plana = plano(p[0]);
-                    cuentas.put(p[0], n);
-                    palabras.add(p[0]);
-                    planas.add(plana);
-                    if (!plana.equals(p[0])) acentos.putIfAbsent(plana, p[0]);
-                }
-                listo = true;
-            } catch (Exception e) {
-                listo = false;
-            }
-        }).start();
+        portapapeles().addPrimaryClipChangedListener(this::capturar);
     }
 
-    private static String plano(String s) {
-        return s.replace('á', 'a').replace('é', 'e').replace('í', 'i')
-            .replace('ó', 'o').replace('ú', 'u').replace('ü', 'u');
+    private void capturar() {
+        ClipData c = portapapeles().getPrimaryClip();
+        if (c == null || c.getItemCount() == 0) return;
+        if (c.getDescription().getExtras() != null
+                && c.getDescription().getExtras().getBoolean(
+                    "android.content.extra.IS_SENSITIVE")) return;
+        CharSequence t = c.getItemAt(0).getText();
+        if (t == null || t.toString().trim().isEmpty()) return;
+        ArrayList<String> textos = leer();
+        textos.remove(t.toString());
+        textos.add(0, t.toString());
+        while (textos.size() > 10) textos.remove(10);
+        guardar(textos);
     }
 
-    private SharedPreferences memoria() {
-        return getSharedPreferences("palabras", 0);
-    }
-
-    private int tipo() {
-        EditorInfo i = getCurrentInputEditorInfo();
-        return i == null ? 0 : i.inputType;
-    }
-
-    private boolean privado() {
-        int v = tipo() & InputType.TYPE_MASK_VARIATION;
-        return (tipo() & InputType.TYPE_MASK_CLASS)
-                != InputType.TYPE_CLASS_TEXT
-            || v == InputType.TYPE_TEXT_VARIATION_PASSWORD
-            || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
-    }
-
-    private boolean sinCorregir() {
-        int v = tipo() & InputType.TYPE_MASK_VARIATION;
-        return privado() || v == InputType.TYPE_TEXT_VARIATION_URI
-            || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS;
-    }
-
-    private static String ultima(CharSequence s) {
-        if (s == null) return "";
-        int i = s.length();
-        while (i > 0 && Character.isLetter(s.charAt(i - 1))) i--;
-        return s.subSequence(i, s.length()).toString();
-    }
-
-    private static String comoEscribio(String modelo, String p) {
-        if (modelo.isEmpty() || !Character.isUpperCase(modelo.charAt(0))) {
-            return p;
+    private ArrayList<String> leer() {
+        ArrayList<String> textos = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(
+                getSharedPreferences("copiados", 0).getString("t", "[]"));
+            for (int i = 0; i < a.length(); i++) textos.add(a.getString(i));
+        } catch (Exception e) {
+            textos.clear();
         }
-        return Character.toUpperCase(p.charAt(0)) + p.substring(1);
+        return textos;
     }
 
-    private int cuenta(String p) {
-        return cuentas.getOrDefault(p, 0);
+    private void guardar(ArrayList<String> textos) {
+        getSharedPreferences("copiados", 0).edit()
+            .putString("t", new JSONArray(textos).toString()).apply();
     }
 
-    private String corregir(String escrita) {
-        String p = escrita.toLowerCase();
-        if (!listo || p.isEmpty() || memoria().contains(p)) return p;
-        String conAcento = acentos.get(plano(p));
-        if (conAcento != null && !conAcento.equals(p)
-                && cuenta(conAcento) > 10L * cuenta(p)) return conAcento;
-        if (p.length() < 3 || cuenta(p) >= 20) return p;
-        String abc = "abcdefghijklmnñopqrstuvwxyzáéíóú";
-        String mejor = p;
-        int max = 50;
-        for (int i = 0; i <= p.length(); i++) {
-            String a = p.substring(0, i), b = p.substring(i);
-            ArrayList<String> ideas = new ArrayList<>();
-            if (!b.isEmpty()) ideas.add(a + b.substring(1));
-            if (b.length() > 1) {
-                ideas.add(a + b.charAt(1) + b.charAt(0) + b.substring(2));
-            }
-            for (char c : abc.toCharArray()) {
-                ideas.add(a + c + b);
-                if (!b.isEmpty()) ideas.add(a + c + b.substring(1));
-            }
-            for (String idea : ideas) {
-                if (cuenta(idea) > max) {
-                    max = cuenta(idea);
-                    mejor = idea;
+    private TextView texto(String s, int tamano) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(tamano);
+        t.setTextColor(0xFFFFFFFF);
+        t.setPadding(px(14), px(10), px(14), px(10));
+        return t;
+    }
+
+    private void llenar() {
+        lista.removeAllViews();
+        TextView cerrar = texto("✕ Cerrar", 16);
+        cerrar.setOnClickListener(v -> panel.setVisibility(View.GONE));
+        lista.addView(cerrar);
+        ArrayList<String> textos = leer();
+        if (textos.isEmpty()) {
+            lista.addView(texto("Copia un texto y aparecerá aquí", 15));
+        }
+        for (String s : textos) {
+            TextView t = texto(s, 15);
+            t.setMaxLines(2);
+            t.setOnClickListener(v -> {
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null) ic.commitText(s, 1);
+                panel.setVisibility(View.GONE);
+            });
+            t.setOnLongClickListener(v -> {
+                ArrayList<String> quedan = leer();
+                quedan.remove(s);
+                guardar(quedan);
+                llenar();
+                return true;
+            });
+            lista.addView(t);
+        }
+    }
+
+    private void dictar() {
+        InputMethodManager imm =
+            (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        for (InputMethodInfo m : imm.getEnabledInputMethodList()) {
+            for (InputMethodSubtype s :
+                    imm.getEnabledInputMethodSubtypeList(m, true)) {
+                if ("voice".equals(s.getMode())) {
+                    switchInputMethod(m.getId(), s);
+                    return;
                 }
             }
         }
-        return mejor;
+        Toast.makeText(this, "Activa el dictado por voz de Google",
+            Toast.LENGTH_LONG).show();
     }
 
-    private void aprender(String antes, String palabra) {
-        String p = palabra.toLowerCase();
-        SharedPreferences m = memoria();
-        SharedPreferences.Editor e = m.edit();
-        if (cuenta(p) >= 20 || m.contains(p)) {
-            e.putInt(p, m.getInt(p, 0) + 1);
+    private boolean sobreEspacio(View v, float x, float y) {
+        if (v instanceof TextView
+                && "espacio".contentEquals(((TextView) v).getText())) {
+            int[] p = new int[2];
+            v.getLocationOnScreen(p);
+            return x >= p[0] && x <= p[0] + v.getWidth()
+                && y >= p[1] && y <= p[1] + v.getHeight();
         }
-        String previa = ultima(antes.trim()).toLowerCase();
-        if (!previa.isEmpty()) {
-            String lista = p;
-            for (String s : m.getString(">" + previa, "").split(" ")) {
-                if (!s.isEmpty() && !s.equals(p)
-                        && lista.split(" ").length < 3) lista += " " + s;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (sobreEspacio(g.getChildAt(i), x, y)) return true;
             }
-            e.putString(">" + previa, lista);
         }
-        e.apply();
-    }
-
-    @Override
-    public InputConnection getCurrentInputConnection() {
-        InputConnection base = super.getCurrentInputConnection();
-        if (base == null) return null;
-        return new InputConnectionWrapper(base, true) {
-            @Override
-            public boolean commitText(CharSequence texto, int pos) {
-                String s = texto.toString();
-                original = null;
-                if (!s.isEmpty() && " .,;:!?\n".indexOf(s.charAt(0)) >= 0
-                        && !sinCorregir()) {
-                    CharSequence antes = super.getTextBeforeCursor(60, 0);
-                    String palabra = ultima(antes);
-                    if (!palabra.isEmpty()) {
-                        String nueva =
-                            comoEscribio(palabra, corregir(palabra));
-                        if (!nueva.equalsIgnoreCase(palabra)) {
-                            super.deleteSurroundingText(palabra.length(), 0);
-                            super.commitText(nueva, 1);
-                            original = palabra;
-                            corregida = nueva + s;
-                        }
-                        aprender(antes.subSequence(0, antes.length()
-                            - palabra.length()).toString(), nueva);
-                    }
-                }
-                return super.commitText(texto, pos);
-            }
-        };
+        return false;
     }
 
     @Override
     public View onCreateInputView() {
-        View teclado = super.onCreateInputView();
-        LinearLayout caja = new LinearLayout(this);
-        caja.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout barra = new LinearLayout(this);
-        barra.setBackgroundColor(0xFF1B1D22);
-        int alto = Math.round(
-            42 * getResources().getDisplayMetrics().density);
-        for (int i = 0; i < 3; i++) {
-            huecos[i] = new TextView(this);
-            huecos[i].setTextColor(0xFFFFFFFF);
-            huecos[i].setTextSize(17);
-            huecos[i].setGravity(Gravity.CENTER);
-            huecos[i].setOnClickListener(v -> elegir((TextView) v));
-            barra.addView(huecos[i],
-                new LinearLayout.LayoutParams(0, -1, 1));
-        }
-        caja.addView(barra, new LinearLayout.LayoutParams(-1, alto));
-        caja.addView(teclado, new LinearLayout.LayoutParams(-1, -2));
-        return caja;
+        LinearLayout caja = (LinearLayout) super.onCreateInputView();
+        LinearLayout barra = (LinearLayout) caja.getChildAt(0);
+        TextView copiar = texto("📋", 18);
+        copiar.setOnClickListener(v -> {
+            llenar();
+            panel.getLayoutParams().height = caja.getHeight()
+                - caja.getChildAt(1).getPaddingBottom();
+            panel.setVisibility(View.VISIBLE);
+            panel.requestLayout();
+        });
+        barra.addView(copiar, 0);
+        TextView voz = texto("🎤", 18);
+        voz.setOnClickListener(v -> dictar());
+        barra.addView(voz);
+
+        FrameLayout capa = new FrameLayout(this) {
+            private float inicio;
+            private boolean enEspacio, moviendo;
+
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    inicio = e.getX();
+                    moviendo = false;
+                    enEspacio = panel.getVisibility() != View.VISIBLE
+                        && sobreEspacio(this, e.getRawX(), e.getRawY());
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE
+                        && enEspacio && Math.abs(e.getX() - inicio) > px(16)) {
+                    moviendo = true;
+                    inicio = e.getX();
+                }
+                return moviendo;
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent e) {
+                if (moviendo
+                        && e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    while (Math.abs(e.getX() - inicio) >= px(12)) {
+                        boolean derecha = e.getX() > inicio;
+                        sendDownUpKeyEvents(derecha
+                            ? KeyEvent.KEYCODE_DPAD_RIGHT
+                            : KeyEvent.KEYCODE_DPAD_LEFT);
+                        inicio += derecha ? px(12) : -px(12);
+                    }
+                }
+                return true;
+            }
+        };
+        lista = new LinearLayout(this);
+        lista.setOrientation(LinearLayout.VERTICAL);
+        panel = new ScrollView(this);
+        panel.setBackgroundColor(0xFF1B1D22);
+        panel.addView(lista);
+        panel.setVisibility(View.GONE);
+        capa.addView(caja, new FrameLayout.LayoutParams(-1, -2));
+        capa.addView(panel, new FrameLayout.LayoutParams(-1, 0));
+        return capa;
     }
 
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
-        original = null;
-        sugerir();
+        if (panel != null) panel.setVisibility(View.GONE);
     }
-
-    @Override
-    public void onUpdateSelection(int a, int b, int c, int d,
-            int e, int f) {
-        super.onUpdateSelection(a, b, c, d, e, f);
-        sugerir();
-    }
-
-    private void sugerir() {
-        InputConnection ic = super.getCurrentInputConnection();
-        if (ic == null || huecos[0] == null) return;
-        LinkedHashSet<String> ideas = new LinkedHashSet<>();
-        CharSequence antes = ic.getTextBeforeCursor(60, 0);
-        String palabra = ultima(antes);
-        if (!privado() && antes != null) {
-            if (original != null && antes.toString().endsWith(corregida)) {
-                ideas.add("↶ " + original);
-            }
-            if (!palabra.isEmpty()) {
-                String p = plano(palabra.toLowerCase());
-                ideas.add(comoEscribio(palabra, palabra.toLowerCase()));
-                for (String s : memoria().getAll().keySet()) {
-                    if (ideas.size() < 3 && !s.startsWith(">")
-                            && plano(s).startsWith(p)) {
-                        ideas.add(comoEscribio(palabra, s));
-                    }
-                }
-                for (int i = 0; listo && i < planas.size()
-                        && ideas.size() < 3; i++) {
-                    if (planas.get(i).startsWith(p)) {
-                        ideas.add(comoEscribio(palabra, palabras.get(i)));
-                    }
-                }
-            } else {
-                String previa = ultima(antes.toString().trim());
-                String siguientes = memoria().getString(
-                    ">" + previa.toLowerCase(), "");
-                for (String s : (siguientes + " de que no").split(" ")) {
-                    if (!s.isEmpty() && ideas.size() < 3) ideas.add(s);
-                }
-            }
-        }
-        Object[] lista = ideas.toArray();
-        for (int i = 0; i < 3; i++) {
-            huecos[i].setText(i < lista.length ? (String) lista[i] : "");
-        }
-    }
-
-    private void elegir(TextView v) {
+}   private void elegir(TextView v) {
         InputConnection ic = super.getCurrentInputConnection();
         String s = v.getText().toString();
         if (ic == null || s.isEmpty()) return;
