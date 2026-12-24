@@ -3,6 +3,8 @@ package com.miteclado;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -27,6 +29,35 @@ public class TecladoExtras extends TecladoCorrector {
 
     private int px(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private void iconos(View v) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            String nombre = null;
+            switch (t.getText().toString()) {
+                case "⇧": nombre = "ic_mayus"; break;
+                case "⌫": nombre = "ic_borrar"; break;
+                case "↵": nombre = "ic_enter"; break;
+                case "☺": nombre = "ic_emoji"; break;
+                case "📋": nombre = "ic_portapapeles"; break;
+                case "🎤": nombre = "ic_voz"; break;
+            }
+            if (nombre == null) return;
+            int id = getResources().getIdentifier(
+                nombre, "drawable", getPackageName());
+            if (id == 0) return;
+            Drawable d = getDrawable(id).mutate();
+            d.setTint(t.getCurrentTextColor());
+            t.setText("");
+            t.setForeground(d);
+            t.setForegroundGravity(Gravity.CENTER);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                iconos(g.getChildAt(i));
+            }
+        }
     }
 
     private ClipboardManager portapapeles() {
@@ -153,10 +184,10 @@ public class TecladoExtras extends TecladoCorrector {
             panel.setVisibility(View.VISIBLE);
             panel.requestLayout();
         });
-        barra.addView(copiar, 0);
+        barra.addView(copiar, 0, new LinearLayout.LayoutParams(px(52), -1));
         TextView voz = texto("🎤", 18);
         voz.setOnClickListener(v -> dictar());
-        barra.addView(voz);
+        barra.addView(voz, new LinearLayout.LayoutParams(px(52), -1));
 
         FrameLayout capa = new FrameLayout(this) {
             private float inicio;
@@ -200,6 +231,10 @@ public class TecladoExtras extends TecladoCorrector {
         panel.setVisibility(View.GONE);
         capa.addView(caja, new FrameLayout.LayoutParams(-1, -2));
         capa.addView(panel, new FrameLayout.LayoutParams(-1, 0));
+        capa.getViewTreeObserver().addOnPreDrawListener(() -> {
+            iconos(capa);
+            return true;
+        });
         return capa;
     }
 
