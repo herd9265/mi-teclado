@@ -22,6 +22,7 @@ jobs:
       - run: |
           mkdir -p src/main/assets
           curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt -o src/main/assets/es.txt
+          curl -fsSL https://unicode.org/Public/emoji/16.0/emoji-test.txt -o src/main/assets/emojis.txt
       - run: sed -i 's/android:tint="[^"]*"//' src/main/res/drawable/*.xml
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
