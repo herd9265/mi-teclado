@@ -7,7 +7,7 @@
         </intent>
     </queries>
 
-    <application android:label="Mi Teclado">
+    <application android:label="Press key">
 
         <activity
             android:name=".Ajustes"
