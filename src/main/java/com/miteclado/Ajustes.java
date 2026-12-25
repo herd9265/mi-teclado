@@ -51,6 +51,47 @@ public class Ajustes extends Activity {
         mostrar(pagina);
     }
 
+    private boolean pidioActivar, pidioElegir, enAjustes;
+
+    @Override
+    public void onWindowFocusChanged(boolean enfocada) {
+        super.onWindowFocusChanged(enfocada);
+        if (!enfocada) return;
+        enAjustes = false;
+        InputMethodManager imm =
+            (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        boolean activado = false;
+        for (android.view.inputmethod.InputMethodInfo m
+                : imm.getEnabledInputMethodList()) {
+            if (m.getPackageName().equals(getPackageName())) activado = true;
+        }
+        if (!activado) {
+            if (pidioActivar) return;
+            pidioActivar = true;
+            enAjustes = true;
+            Toast.makeText(this, "Activa Press key",
+                Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            return;
+        }
+        String elegido = Settings.Secure.getString(getContentResolver(),
+            Settings.Secure.DEFAULT_INPUT_METHOD);
+        if (!pidioElegir && (elegido == null
+                || !elegido.startsWith(getPackageName() + "/"))) {
+            pidioElegir = true;
+            imm.showInputMethodPicker();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!enAjustes) {
+            pidioActivar = false;
+            pidioElegir = false;
+        }
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle estado) {
         super.onSaveInstanceState(estado);
@@ -165,11 +206,6 @@ public class Ajustes extends Activity {
         Diseno.botones(this, temporal);
 
         if (n == 0) {
-            opcion("✅  Activar el teclado", v -> startActivity(
-                new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-            opcion("🔁  Seleccionar Press key", v ->
-                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
-                    .showInputMethodPicker());
             fila("🌐", "ic_idioma", "Idioma", v -> mostrar(1));
             fila("✏️", "ic_escritura", "Escritura", v -> mostrar(2));
             fila("🎨", "ic_tema", "Tema", v -> mostrar(3));
