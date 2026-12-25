@@ -55,7 +55,11 @@ public class TecladoService extends InputMethodService {
     public void onCreate() {
         super.onCreate();
         alCambiar = (datos, clave) -> {
-            if (teclas != null) pintar();
+            if (teclas == null) return;
+            if ("version".equals(clave) || "imagen".equals(clave)) {
+                cargarFondo();
+            }
+            pintar();
         };
         getSharedPreferences("diseno", 0)
             .registerOnSharedPreferenceChangeListener(alCambiar);
@@ -136,6 +140,10 @@ public class TecladoService extends InputMethodService {
     }
 
     private void cargarFondo() {
+        if (!opcion("imagen", true)) {
+            fondo.setImageDrawable(null);
+            return;
+        }
         try {
             File f = new File(getFilesDir(), "fondo");
             Drawable d = ImageDecoder.decodeDrawable(
@@ -172,6 +180,8 @@ public class TecladoService extends InputMethodService {
         fondo.requestLayout();
         teclas.requestLayout();
         teclas.removeAllViews();
+        ((View) teclas.getParent()).setBackgroundColor(
+            getSharedPreferences("diseno", 0).getInt("base", 0xFF202124));
         for (String fila : filas()) {
             LinearLayout linea = new LinearLayout(this);
             teclas.addView(linea, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -237,6 +247,7 @@ public class TecladoService extends InputMethodService {
         GradientDrawable forma = new GradientDrawable();
         t.setBackground(new InsetDrawable(forma, dp(2)));
         Diseno.aplicar(this, t, forma);
+        Temas.retocar(this, t, forma);
 
         int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
         String tilde = vocal < 0 || !opcion("tildes", true) ? null

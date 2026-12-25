@@ -203,13 +203,12 @@ public class Ajustes extends Activity {
                     .setNegativeButton("Cancelar", null)
                     .show());
         } else if (n == 3) {
-            opcion("🖼  Agregar imagen o GIF de fondo", v -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("image/*");
-                startActivityForResult(i, 1);
+            Temas.pantalla(this, lista, letra, () -> mostrar(3), () -> {
+                Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                in.addCategory(Intent.CATEGORY_OPENABLE);
+                in.setType("image/*");
+                startActivityForResult(in, 1);
             });
-            pasar(temporal, 0, 1, 2);
         } else if (n == 4) {
             pasar(temporal, 3, 4);
             interruptor("numeros", false, "Fila de números",
@@ -299,6 +298,9 @@ public class Ajustes extends Activity {
             byte[] buffer = new byte[8192];
             int n;
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            getSharedPreferences("diseno", 0).edit()
+                .putBoolean("imagen", true)
+                .putLong("version", System.currentTimeMillis()).apply();
             Toast.makeText(this, "Fondo guardado",
                 Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
