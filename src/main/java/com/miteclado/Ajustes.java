@@ -221,10 +221,47 @@ public class Ajustes extends Activity {
                 "Aumenta el tamaño de las letras.");
             deslizador();
         } else {
-            lista.addView(texto("El teclado vibra al tocar según los "
-                + "ajustes del celular.\n\nEl volumen y los controles "
-                + "llegan en la etapa 4.", 16, gris));
+            interruptor("sonido", false, "Sonido de tecla",
+                "Suena al pulsar (no en silencio).");
+            barraDe("volumen", "Volumen", 50, 100, "%");
+            opcion("Perfil de sonido: " + Sonido.PERFILES[
+                    getSharedPreferences("diseno", 0).getInt("perfil", 0)],
+                v -> new AlertDialog.Builder(this)
+                    .setTitle("Perfil de sonido")
+                    .setItems(Sonido.PERFILES, (d, w) -> {
+                        getSharedPreferences("diseno", 0).edit()
+                            .putInt("perfil", w).apply();
+                        mostrar(5);
+                    })
+                    .show());
+            interruptor("vibrar", true, "Vibración de pulsaciones",
+                "Vibra al tocar una tecla.");
+            interruptor("vibSistema", true, "Vibración de Android",
+                "Usa la del celular. Apágala para elegir la duración.");
+            barraDe("vibMs", "Duración de la vibración", 20, 60, " ms");
         }
+    }
+
+    private void barraDe(String clave, String nombre, int inicial,
+            int maximo, String unidad) {
+        SharedPreferences datos = getSharedPreferences("diseno", 0);
+        int actual = datos.getInt(clave, inicial);
+        TextView t = texto(nombre + ": " + actual + unidad, 16, letra);
+        lista.addView(t);
+        SeekBar control = new SeekBar(this);
+        control.setMax(maximo);
+        control.setProgress(actual);
+        control.setPadding(dp(30), dp(8), dp(30), dp(16));
+        control.setOnSeekBarChangeListener(
+                new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean u) {
+                t.setText(nombre + ": " + p + unidad);
+                datos.edit().putInt(clave, p).apply();
+            }
+            public void onStartTrackingTouch(SeekBar b) { }
+            public void onStopTrackingTouch(SeekBar b) { }
+        });
+        lista.addView(control, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void interruptor(String clave, boolean inicial,

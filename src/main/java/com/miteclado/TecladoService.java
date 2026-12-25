@@ -320,6 +320,7 @@ public class TecladoService extends InputMethodService {
                     opciones = null;
                     inicioY = e.getY();
                     vibrar(v);
+                    Sonido.tocar(TecladoService.this);
                     if (conGlobo && anim != 1) {
                         int[] pos = new int[2];
                         v.getLocationInWindow(pos);
@@ -381,7 +382,7 @@ public class TecladoService extends InputMethodService {
     }
 
     private void vibrar(View v) {
-        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        Sonido.vibrar(v);
     }
 
     private void escribir(String s) {
