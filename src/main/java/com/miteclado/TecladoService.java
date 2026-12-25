@@ -114,7 +114,14 @@ public class TecladoService extends InputMethodService {
             || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
 
+    boolean opcion(String clave, boolean inicial) {
+        return getSharedPreferences("diseno", 0).getBoolean(clave, inicial);
+    }
+
+    private long ultimoEspacio = 0;
+
     private void autoMayus() {
+        if (!opcion("mayus", true)) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null || teclas == null || especial()) return;
         CharSequence antes = ic.getTextBeforeCursor(3, 0);
@@ -177,6 +184,7 @@ public class TecladoService extends InputMethodService {
     }
 
     private String atajo(String k) {
+        if (!opcion("largos", true)) return null;
         if (simbolos || emojis || k.length() != 1) return null;
         int i = LETRAS.indexOf(k);
         return i < 0 ? null : ATAJOS.substring(i, i + 1);
@@ -222,7 +230,8 @@ public class TecladoService extends InputMethodService {
         }
         t.setIncludeFontPadding(false);
         t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(k.codePointCount(0, k.length()) > 1 ? 14 : 22);
+        t.setTextSize(k.codePointCount(0, k.length()) > 1 ? 14
+            : opcion("grande", false) ? 27 : 22);
         t.setGravity(Gravity.CENTER);
 
         GradientDrawable forma = new GradientDrawable();
@@ -230,7 +239,7 @@ public class TecladoService extends InputMethodService {
         Diseno.aplicar(this, t, forma);
 
         int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
-        String tilde = vocal < 0 ? null
+        String tilde = vocal < 0 || !opcion("tildes", true) ? null
             : (mayus ? "ÁÉÍÓÚ" : "áéíóú").substring(vocal, vocal + 1);
         boolean conGlobo = k.codePointCount(0, k.length()) == 1
             && !"⇧⌫↵☺".contains(k);
@@ -314,7 +323,8 @@ public class TecladoService extends InputMethodService {
                         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
                         handler.postDelayed(borrar, 400);
                     } else if (atajo != null) {
-                        handler.postDelayed(largo, 350);
+                        handler.postDelayed(largo, getSharedPreferences("diseno", 0)
+                            .getInt("duracion", 300));
                     }
                 } else if (accion == MotionEvent.ACTION_MOVE) {
                     boolean arriba = inicioY - e.getY() > dp(20);
@@ -367,7 +377,20 @@ public class TecladoService extends InputMethodService {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         boolean signo = s.equals(".") || s.equals(",");
-        if (!especial()) {
+        long ahora = System.currentTimeMillis();
+        if (s.equals(" ") && opcion("punto", false) && !especial()
+                && ahora - ultimoEspacio < 600) {
+            CharSequence previo = ic.getTextBeforeCursor(2, 0);
+            if (previo != null && previo.toString()
+                    .matches("[\\p{L}\\p{N}] ")) {
+                ic.deleteSurroundingText(1, 0);
+                ic.commitText(". ", 1);
+                ultimoEspacio = 0;
+                return;
+            }
+        }
+        ultimoEspacio = s.equals(" ") ? ahora : 0;
+        if (!especial() && opcion("espacio", true)) {
             CharSequence dos = ic.getTextBeforeCursor(2, 0);
             boolean trasSigno = dos != null
                 && dos.toString().matches("[.,] ");

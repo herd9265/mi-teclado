@@ -1,6 +1,11 @@
 package com.miteclado;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.widget.SeekBar;
+import android.widget.Switch;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
@@ -175,9 +180,28 @@ public class Ajustes extends Activity {
         } else if (n == 1) {
             opcion("◉  Español\n      Diseño: Press key", null);
         } else if (n == 2) {
-            lista.addView(texto("Ya activos: autocorrección, mayúsculas "
-                + "automáticas, espaciado automático y control del cursor."
-                + "\n\nLos interruptores llegan en la etapa 2.", 16, gris));
+            interruptor("auto", true, "Autocorrección",
+                "Corrige las palabras mientras escribes.");
+            interruptor("deshacer", true, "Deshacer con el retroceso",
+                "Recupera la palabra original al borrar.");
+            interruptor("prediccion", false, "Inserción de predicción",
+                "Al pulsar espacio inserta la palabra sugerida.");
+            interruptor("mayus", true, "Mayúsculas automáticas",
+                "Inicia las oraciones con mayúscula.");
+            interruptor("espacio", true, "Espaciado automático",
+                "Agrega un espacio después de coma y punto.");
+            interruptor("punto", false, "Punto rápido",
+                "Dos espacios seguidos escriben un punto.");
+            interruptor("cursor", true, "Control del cursor",
+                "Desliza sobre el espacio para mover el cursor.");
+            opcion("Borrar datos de escritura", v ->
+                new AlertDialog.Builder(this)
+                    .setTitle("¿Borrar las palabras aprendidas?")
+                    .setPositiveButton("Borrar", (d, w) ->
+                        getSharedPreferences("palabras", 0).edit()
+                            .clear().apply())
+                    .setNegativeButton("Cancelar", null)
+                    .show());
         } else if (n == 3) {
             opcion("🖼  Agregar imagen o GIF de fondo", v -> {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -187,12 +211,64 @@ public class Ajustes extends Activity {
             });
             pasar(temporal, 0, 1, 2);
         } else if (n == 4) {
-            pasar(temporal, 3, 4, 5);
+            pasar(temporal, 3, 4);
+            interruptor("numeros", false, "Fila de números",
+                "Muestra los números sobre el teclado.");
+            interruptor("largos", true, "Símbolos de presión larga",
+                "Muestra símbolos al mantener pulsada una tecla.");
+            interruptor("tildes", true, "Caracteres acentuados",
+                "Desliza hacia arriba sobre una vocal.");
+            interruptor("grande", false, "Texto de tecla grande",
+                "Aumenta el tamaño de las letras.");
+            deslizador();
         } else {
             lista.addView(texto("El teclado vibra al tocar según los "
                 + "ajustes del celular.\n\nEl volumen y los controles "
                 + "llegan en la etapa 4.", 16, gris));
         }
+    }
+
+    private void interruptor(String clave, boolean inicial,
+            String nombre, String detalle) {
+        SharedPreferences datos = getSharedPreferences("diseno", 0);
+        Switch s = new Switch(this);
+        s.setText(nombre + "\n" + detalle);
+        s.setTextSize(16);
+        s.setTextColor(letra);
+        s.setPadding(dp(20), dp(12), dp(20), dp(12));
+        s.setSwitchPadding(dp(12));
+        s.setChecked(datos.getBoolean(clave, inicial));
+        int[][] estados = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(estados,
+            new int[] {VERDE, 0xFF999999}));
+        s.setTrackTintList(new ColorStateList(estados,
+            new int[] {0x8800B57A, 0x66999999}));
+        s.setOnCheckedChangeListener((v, si) ->
+            datos.edit().putBoolean(clave, si).apply());
+        lista.addView(s, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void deslizador() {
+        SharedPreferences datos = getSharedPreferences("diseno", 0);
+        int actual = datos.getInt("duracion", 300);
+        TextView t = texto("Duración de la pulsación larga: "
+            + actual + " ms", 16, letra);
+        lista.addView(t);
+        SeekBar barra = new SeekBar(this);
+        barra.setMax(9);
+        barra.setProgress((actual - 150) / 50);
+        barra.setPadding(dp(30), dp(8), dp(30), dp(90));
+        barra.setOnSeekBarChangeListener(
+                new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean u) {
+                int ms = 150 + p * 50;
+                t.setText("Duración de la pulsación larga: " + ms + " ms");
+                datos.edit().putInt("duracion", ms).apply();
+            }
+            public void onStartTrackingTouch(SeekBar b) { }
+            public void onStopTrackingTouch(SeekBar b) { }
+        });
+        lista.addView(barra, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void pasar(LinearLayout temporal, int... cuales) {

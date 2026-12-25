@@ -324,7 +324,8 @@ public class TecladoExtras extends TecladoCorrector {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     inicio = e.getX();
                     moviendo = false;
-                    enEspacio = panel.getVisibility() != View.VISIBLE
+                    enEspacio = opcion("cursor", true)
+                        && panel.getVisibility() != View.VISIBLE
                         && panelEmojis.getVisibility() != View.VISIBLE
                         && sobreEspacio(this, e.getRawX(), e.getRawY());
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE

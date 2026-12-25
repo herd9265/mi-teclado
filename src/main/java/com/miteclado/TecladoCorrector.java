@@ -2,6 +2,7 @@ package com.miteclado;
 
 import android.content.SharedPreferences;
 import android.text.InputType;
+import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -154,6 +155,27 @@ public class TecladoCorrector extends TecladoService {
         if (base == null) return null;
         return new InputConnectionWrapper(base, true) {
             @Override
+            public boolean sendKeyEvent(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.KEYCODE_DEL
+                        && e.getAction() == KeyEvent.ACTION_DOWN
+                        && original != null && opcion("deshacer", true)) {
+                    CharSequence antes = super.getTextBeforeCursor(60, 0);
+                    if (antes != null
+                            && antes.toString().endsWith(corregida)) {
+                        String vieja = original;
+                        original = null;
+                        memoria().edit()
+                            .putInt(vieja.toLowerCase(), 1).apply();
+                        super.deleteSurroundingText(corregida.length(), 0);
+                        super.commitText(vieja + corregida.substring(
+                            corregida.length() - 1), 1);
+                        return true;
+                    }
+                }
+                return super.sendKeyEvent(e);
+            }
+
+            @Override
             public boolean commitText(CharSequence texto, int pos) {
                 String s = texto.toString();
                 original = null;
@@ -162,8 +184,15 @@ public class TecladoCorrector extends TecladoService {
                     CharSequence antes = super.getTextBeforeCursor(60, 0);
                     String palabra = ultima(antes);
                     if (!palabra.isEmpty()) {
-                        String nueva =
-                            comoEscribio(palabra, corregir(palabra));
+                        String nueva = opcion("auto", true)
+                            ? comoEscribio(palabra, corregir(palabra))
+                            : palabra;
+                        if (s.equals(" ") && opcion("prediccion", false)
+                                && huecos[1] != null
+                                && cuenta(palabra.toLowerCase()) < 20
+                                && !huecos[1].getText().toString().isEmpty()) {
+                            nueva = huecos[1].getText().toString();
+                        }
                         if (!nueva.equalsIgnoreCase(palabra)) {
                             super.deleteSurroundingText(palabra.length(), 0);
                             super.commitText(nueva, 1);
