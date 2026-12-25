@@ -187,11 +187,19 @@ public class TecladoCorrector extends TecladoService {
                         String nueva = opcion("auto", true)
                             ? comoEscribio(palabra, corregir(palabra))
                             : palabra;
+                        String escrita = palabra.toLowerCase();
                         if (s.equals(" ") && opcion("prediccion", false)
-                                && huecos[1] != null
-                                && cuenta(palabra.toLowerCase()) < 20
-                                && !huecos[1].getText().toString().isEmpty()) {
-                            nueva = huecos[1].getText().toString();
+                                && cuenta(escrita) < 5000
+                                && memoria().getInt(escrita, 0) < 3) {
+                            for (TextView hueco : huecos) {
+                                if (hueco == null) continue;
+                                String idea = hueco.getText().toString();
+                                if (!idea.isEmpty() && !idea.startsWith("↶")
+                                        && !idea.equalsIgnoreCase(palabra)) {
+                                    nueva = idea;
+                                    break;
+                                }
+                            }
                         }
                         if (!nueva.equalsIgnoreCase(palabra)) {
                             super.deleteSurroundingText(palabra.length(), 0);
