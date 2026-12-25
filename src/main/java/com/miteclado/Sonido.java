@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.SoundPool;
+import android.os.Build;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.HapticFeedbackConstants;
@@ -31,15 +33,21 @@ public class Sonido {
         Context c = v.getContext();
         SharedPreferences d = datos(c);
         if (!d.getBoolean("vibrar", true)) return;
-        if (d.getBoolean("vibSistema", true)) {
+        if (d.getBoolean("vibSistema", false)) {
             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             return;
         }
         Vibrator motor =
             (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
-        motor.vibrate(VibrationEffect.createOneShot(
-            Math.max(1, d.getInt("vibMs", 20)),
-            VibrationEffect.DEFAULT_AMPLITUDE));
+        VibrationEffect pulso = VibrationEffect.createOneShot(
+            Math.max(1, d.getInt("vibMs", 30)),
+            VibrationEffect.DEFAULT_AMPLITUDE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            motor.vibrate(pulso, VibrationAttributes.createForUsage(
+                VibrationAttributes.USAGE_MEDIA));
+        } else {
+            motor.vibrate(pulso);
+        }
     }
 
     static void tocar(Context c) {

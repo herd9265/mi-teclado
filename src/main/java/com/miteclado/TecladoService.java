@@ -123,6 +123,7 @@ public class TecladoService extends InputMethodService {
     }
 
     private long ultimoEspacio = 0;
+    private int altoFila = 0;
 
     private void autoMayus() {
         if (!opcion("mayus", true)) return;
@@ -174,7 +175,8 @@ public class TecladoService extends InputMethodService {
     }
 
     private void pintar() {
-        int alto = dp(Diseno.alto(this));
+        int alto = dp(Diseno.alto(this) + (opcion("grande", false) ? 40 : 0));
+        altoFila = alto / filas().length;
         fondo.getLayoutParams().height = alto;
         teclas.getLayoutParams().height = alto;
         fondo.requestLayout();
@@ -240,8 +242,12 @@ public class TecladoService extends InputMethodService {
         }
         t.setIncludeFontPadding(false);
         t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(k.codePointCount(0, k.length()) > 1 ? 14
+        float escala = getResources().getDisplayMetrics().scaledDensity;
+        float deseado = escala * (k.codePointCount(0, k.length()) > 1 ? 14
             : opcion("grande", false) ? 27 : 22);
+        float cabe = (altoFila - dp(8)) / (atajo == null ? 1.3f : 1.85f);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+            Math.min(deseado, cabe));
         t.setGravity(Gravity.CENTER);
 
         GradientDrawable forma = new GradientDrawable();

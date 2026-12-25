@@ -236,9 +236,9 @@ public class Ajustes extends Activity {
                     .show());
             interruptor("vibrar", true, "Vibración de pulsaciones",
                 "Vibra al tocar una tecla.");
-            interruptor("vibSistema", true, "Vibración de Android",
-                "Usa la del celular. Apágala para elegir la duración.");
-            barraDe("vibMs", "Duración de la vibración", 20, 60, " ms");
+            interruptor("vibSistema", false, "Vibración de Android",
+                "Usa la del celular. Si la apagas, eliges la duración.");
+            barraDe("vibMs", "Duración de la vibración", 30, 100, " ms");
         }
     }
 
