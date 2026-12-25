@@ -21,7 +21,9 @@ jobs:
           key: firma-mi-teclado
       - run: |
           mkdir -p src/main/assets
-          curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt -o src/main/assets/es.txt
+          for i in es en pt_br fr it de nl ca sv no da fi pl cs ro hu tr id; do
+            curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$i/${i}_50k.txt -o src/main/assets/$i.txt || echo "Sin diccionario: $i"
+          done
           curl -fsSL https://unicode.org/Public/emoji/16.0/emoji-test.txt -o src/main/assets/emojis.txt
       - run: sed -i 's/android:tint="[^"]*"//' src/main/res/drawable/*.xml
       - run: gradle assembleDebug
