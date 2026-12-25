@@ -178,7 +178,7 @@ public class Ajustes extends Activity {
             fila("🔊", "ic_sonido", "Sonido y vibración",
                 v -> mostrar(5));
         } else if (n == 1) {
-            opcion("◉  Español\n      Diseño: Press key", null);
+            Idiomas.pantalla(this, lista, letra, () -> mostrar(1));
         } else if (n == 2) {
             interruptor("auto", true, "Autocorrección",
                 "Corrige las palabras mientras escribes.");
@@ -198,8 +198,13 @@ public class Ajustes extends Activity {
                 new AlertDialog.Builder(this)
                     .setTitle("¿Borrar las palabras aprendidas?")
                     .setPositiveButton("Borrar", (d, w) ->
-                        getSharedPreferences("palabras", 0).edit()
-                            .clear().apply())
+{
+                        for (String c : Idiomas.activos(this)) {
+                            getSharedPreferences(c.equals("es")
+                                ? "palabras" : "palabras_" + c, 0)
+                                .edit().clear().apply();
+                        }
+                    })
                     .setNegativeButton("Cancelar", null)
                     .show());
         } else if (n == 3) {

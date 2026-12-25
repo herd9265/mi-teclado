@@ -170,6 +170,11 @@ public class TecladoService extends InputMethodService {
                 "ABC espacio ↵" };
         }
         String[] f = Diseno.filas(this, simbolos);
+        if (!Idiomas.actual(this).equals("es")) {
+            for (int i = 0; i < f.length; i++) {
+                f[i] = f[i].replace(" ñ", "");
+            }
+        }
         f[f.length - 1] = f[f.length - 1].replaceFirst(",", "☺ ,");
         return f;
     }
@@ -255,9 +260,10 @@ public class TecladoService extends InputMethodService {
         Diseno.aplicar(this, t, forma);
         Temas.retocar(this, t, forma);
 
-        int vocal = k.length() == 1 ? "aeiou".indexOf(k) : -1;
-        String tilde = vocal < 0 || !opcion("tildes", true) ? null
-            : (mayus ? "ÁÉÍÓÚ" : "áéíóú").substring(vocal, vocal + 1);
+        String otra = opcion("tildes", true) && !simbolos && !emojis
+            ? Idiomas.especial(this, k) : null;
+        String tilde = otra == null ? null
+            : mayus && !otra.equals("ß") ? otra.toUpperCase() : otra;
         boolean conGlobo = k.codePointCount(0, k.length()) == 1
             && !"⇧⌫↵☺".contains(k);
         int anim = Diseno.animacion(this);

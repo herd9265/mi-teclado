@@ -12,16 +12,20 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 
 public class TecladoCorrector extends TecladoService {
 
-    private final HashMap<String, Integer> cuentas = new HashMap<>();
-    private final HashMap<String, String> acentos = new HashMap<>();
-    private final ArrayList<String> palabras = new ArrayList<>();
-    private final ArrayList<String> planas = new ArrayList<>();
+    private volatile HashMap<String, Integer> cuentas = new HashMap<>();
+    private volatile HashMap<String, String> acentos = new HashMap<>();
+    private volatile ArrayList<String> palabras = new ArrayList<>();
+    private volatile ArrayList<String> planas = new ArrayList<>();
+    private String cargado = "";
+    private TextView idioma;
+    private SharedPreferences.OnSharedPreferenceChangeListener alIdioma;
     private volatile boolean listo = false;
     private final TextView[] huecos = new TextView[3];
     private String original, corregida;
@@ -29,35 +33,75 @@ public class TecladoCorrector extends TecladoService {
     @Override
     public void onCreate() {
         super.onCreate();
+        cargar();
+        alIdioma = (d, clave) -> {
+            if ("idioma".equals(clave) || "idiomas".equals(clave)) {
+                cargar();
+                marcarIdioma();
+                sugerir();
+            }
+        };
+        getSharedPreferences("diseno", 0)
+            .registerOnSharedPreferenceChangeListener(alIdioma);
+    }
+
+    private void cargar() {
+        String codigo = Idiomas.actual(this);
+        if (codigo.equals(cargado)) return;
+        cargado = codigo;
+        listo = false;
         new Thread(() -> {
+            HashMap<String, Integer> c = new HashMap<>();
+            HashMap<String, String> a = new HashMap<>();
+            ArrayList<String> pal = new ArrayList<>();
+            ArrayList<String> pla = new ArrayList<>();
             try (BufferedReader r = new BufferedReader(
                     new InputStreamReader(
-                        getAssets().open("es.txt"), "UTF-8"))) {
+                        getAssets().open(codigo + ".txt"), "UTF-8"))) {
                 String linea;
                 while ((linea = r.readLine()) != null) {
                     String[] p = linea.split(" ");
                     if (p.length < 2) continue;
-                    int n = Integer.parseInt(p[1]);
                     String plana = plano(p[0]);
-                    cuentas.put(p[0], n);
-                    palabras.add(p[0]);
-                    planas.add(plana);
-                    if (!plana.equals(p[0])) acentos.putIfAbsent(plana, p[0]);
+                    c.put(p[0], Integer.parseInt(p[1]));
+                    pal.add(p[0]);
+                    pla.add(plana);
+                    if (!plana.equals(p[0])) a.putIfAbsent(plana, p[0]);
                 }
-                listo = true;
             } catch (Exception e) {
-                listo = false;
+                return;
             }
+            if (!codigo.equals(cargado)) return;
+            cuentas = c;
+            acentos = a;
+            palabras = pal;
+            planas = pla;
+            listo = true;
         }).start();
     }
 
+    private void marcarIdioma() {
+        if (idioma == null) return;
+        idioma.setText(Idiomas.actual(this).substring(0, 2).toUpperCase());
+        idioma.setVisibility(Idiomas.activos(this).size() > 1
+            ? View.VISIBLE : View.GONE);
+    }
+
     private static String plano(String s) {
-        return s.replace('á', 'a').replace('é', 'e').replace('í', 'i')
-            .replace('ó', 'o').replace('ú', 'u').replace('ü', 'u');
+        boolean ascii = true;
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) > 127) ascii = false;
+        }
+        if (ascii) return s;
+        String d = Normalizer.normalize(
+            s.replace('ñ', '\u0001'), Normalizer.Form.NFD);
+        return d.replaceAll("\\p{M}", "").replace('\u0001', 'ñ');
     }
 
     private SharedPreferences memoria() {
-        return getSharedPreferences("palabras", 0);
+        String c = Idiomas.actual(this);
+        return getSharedPreferences(
+            c.equals("es") ? "palabras" : "palabras_" + c, 0);
     }
 
     private int tipo() {
@@ -106,7 +150,13 @@ public class TecladoCorrector extends TecladoService {
         if (conAcento != null && !conAcento.equals(p)
                 && cuenta(conAcento) > 10L * cuenta(p)) return conAcento;
         if (p.length() < 3 || cuenta(p) >= 20) return p;
-        String abc = "abcdefghijklmnñopqrstuvwxyzáéíóú";
+        String abc = "abcdefghijklmnopqrstuvwxyz";
+        for (char c : "ñáéíóúàèìòùâêîôûäëïöüãõçåøæßąćęłńśżźčěřšžășțğış"
+                .toCharArray()) {
+            if (cargado.equals("es") ? "ñáéíóú".indexOf(c) >= 0
+                    : Idiomas.especial(this, String.valueOf(plano(
+                        String.valueOf(c)).charAt(0))) != null) abc += c;
+        }
         String mejor = p;
         int max = 50;
         for (int i = 0; i <= p.length(); i++) {
@@ -234,6 +284,14 @@ public class TecladoCorrector extends TecladoService {
             barra.addView(huecos[i],
                 new LinearLayout.LayoutParams(0, -1, 1));
         }
+        idioma = new TextView(this);
+        idioma.setTextColor(0xFF00B57A);
+        idioma.setTextSize(14);
+        idioma.setGravity(Gravity.CENTER);
+        idioma.setOnClickListener(v -> Idiomas.siguiente(this));
+        barra.addView(idioma, 0,
+            new LinearLayout.LayoutParams(alto, -1));
+        marcarIdioma();
         caja.addView(barra, new LinearLayout.LayoutParams(-1, alto));
         caja.addView(teclado, new LinearLayout.LayoutParams(-1, -2));
         return caja;
@@ -282,7 +340,7 @@ public class TecladoCorrector extends TecladoService {
                 String previa = ultima(antes.toString().trim());
                 String siguientes = memoria().getString(
                     ">" + previa.toLowerCase(), "");
-                for (String s : (siguientes + " de que no").split(" ")) {
+                for (String s : (siguientes + (cargado.equals("es") ? " de que no" : "")).split(" ")) {
                     if (!s.isEmpty() && ideas.size() < 3) ideas.add(s);
                 }
             }

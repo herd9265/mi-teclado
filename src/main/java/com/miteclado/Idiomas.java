@@ -1,0 +1,178 @@
+package com.miteclado;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Arrays;
+
+public class Idiomas {
+
+    // código, nombre, letras con acento (letra normal seguida de especial)
+    private static final String[][] TODOS = {
+        {"es", "Español", "aáeéiíoóuú"},
+        {"en", "Inglés", ""},
+        {"pt_br", "Portugués", "aãeéiíoóuúcç"},
+        {"fr", "Francés", "aàeéiîoôuùcç"},
+        {"it", "Italiano", "aàeèiìoòuù"},
+        {"de", "Alemán", "aäoöuüsß"},
+        {"nl", "Neerlandés", "eëiï"},
+        {"ca", "Catalán", "aàeèiíoòuúcç"},
+        {"sv", "Sueco", "aåoöeä"},
+        {"no", "Noruego", "aåoøeæ"},
+        {"da", "Danés", "aåoøeæ"},
+        {"fi", "Finés", "aäoö"},
+        {"pl", "Polaco", "aącćeęlłnńoósśzż"},
+        {"cs", "Checo", "aácčeěiírřsšzž"},
+        {"ro", "Rumano", "aăsștțiî"},
+        {"hu", "Húngaro", "aáeéiíoóuú"},
+        {"tr", "Turco", "cçgğiıoösşuü"},
+        {"id", "Indonesio", ""}};
+
+    private static boolean anadiendo = false;
+
+    private static SharedPreferences datos(Context c) {
+        return c.getSharedPreferences("diseno", 0);
+    }
+
+    static String actual(Context c) {
+        return datos(c).getString("idioma", "es");
+    }
+
+    static ArrayList<String> activos(Context c) {
+        return new ArrayList<>(Arrays.asList(
+            datos(c).getString("idiomas", "es").split(",")));
+    }
+
+    private static String[] buscar(String codigo) {
+        for (String[] i : TODOS) {
+            if (i[0].equals(codigo)) return i;
+        }
+        return TODOS[0];
+    }
+
+    static String especial(Context c, String letra) {
+        String pares = buscar(actual(c))[2];
+        for (int i = 0; i + 1 < pares.length(); i += 2) {
+            if (letra.equals(pares.substring(i, i + 1))) {
+                return pares.substring(i + 1, i + 2);
+            }
+        }
+        return null;
+    }
+
+    static void siguiente(Context c) {
+        ArrayList<String> a = activos(c);
+        String n = a.get((a.indexOf(actual(c)) + 1) % a.size());
+        datos(c).edit().putString("idioma", n).apply();
+    }
+
+    private static TextView texto(Activity a, String s, int tam, int color) {
+        TextView t = new TextView(a);
+        int p = Math.round(18 * a.getResources().getDisplayMetrics().density);
+        t.setText(s);
+        t.setTextSize(tam);
+        t.setTextColor(color);
+        t.setPadding(p, p * 2 / 3, p, p * 2 / 3);
+        return t;
+    }
+
+    static void pantalla(Activity a, LinearLayout lista, int letra,
+            Runnable repintar) {
+        ArrayList<String> activos = activos(a);
+        if (!anadiendo) {
+            for (String codigo : activos) {
+                boolean este = codigo.equals(actual(a));
+                TextView t = texto(a, (este ? "◉  " : "○  ")
+                    + buscar(codigo)[1] + "\n      Diseño: Press key",
+                    18, letra);
+                t.setOnClickListener(v -> {
+                    datos(a).edit().putString("idioma", codigo).apply();
+                    repintar.run();
+                });
+                t.setOnLongClickListener(v -> {
+                    quitar(a, codigo, repintar);
+                    return true;
+                });
+                lista.addView(t);
+            }
+            lista.addView(texto(a, "Mantén presionado para quitar uno.",
+                13, letra));
+            TextView mas = texto(a, "＋  Añadir idiomas", 19, 0xFF00B57A);
+            mas.setOnClickListener(v -> {
+                anadiendo = true;
+                repintar.run();
+            });
+            lista.addView(mas);
+            return;
+        }
+        TextView volver = texto(a, "✓  Listo", 19, 0xFF00B57A);
+        volver.setOnClickListener(v -> {
+            anadiendo = false;
+            repintar.run();
+        });
+        lista.addView(volver);
+        EditText buscador = new EditText(a);
+        buscador.setHint("Buscar idioma");
+        buscador.setSingleLine(true);
+        buscador.setTextColor(letra);
+        buscador.setHintTextColor(0xFF888888);
+        lista.addView(buscador);
+        LinearLayout resultados = new LinearLayout(a);
+        resultados.setOrientation(LinearLayout.VERTICAL);
+        lista.addView(resultados);
+        llenar(a, resultados, "", letra);
+        buscador.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int i, int j,
+                    int k) { }
+            public void onTextChanged(CharSequence s, int i, int j, int k) {
+                llenar(a, resultados, s.toString().toLowerCase(), letra);
+            }
+            public void afterTextChanged(Editable e) { }
+        });
+    }
+
+    private static void llenar(Activity a, LinearLayout lista,
+            String filtro, int letra) {
+        lista.removeAllViews();
+        for (String[] i : TODOS) {
+            if (!i[1].toLowerCase().contains(filtro)) continue;
+            boolean puesto = activos(a).contains(i[0]);
+            TextView t = texto(a, (puesto ? "✓  " : "⊕  ") + i[1], 18,
+                puesto ? 0xFF00B57A : letra);
+            t.setOnClickListener(v -> {
+                ArrayList<String> nuevos = activos(a);
+                if (!nuevos.contains(i[0])) nuevos.add(i[0]);
+                datos(a).edit()
+                    .putString("idiomas", String.join(",", nuevos)).apply();
+                llenar(a, lista, filtro, letra);
+            });
+            lista.addView(t);
+        }
+    }
+
+    private static void quitar(Activity a, String codigo, Runnable repintar) {
+        ArrayList<String> quedan = activos(a);
+        if (quedan.size() < 2) return;
+        new AlertDialog.Builder(a)
+            .setTitle("¿Quitar " + buscar(codigo)[1] + "?")
+            .setPositiveButton("Quitar", (d, w) -> {
+                quedan.remove(codigo);
+                SharedPreferences.Editor e = datos(a).edit()
+                    .putString("idiomas", String.join(",", quedan));
+                if (codigo.equals(actual(a))) {
+                    e.putString("idioma", quedan.get(0));
+                }
+                e.apply();
+                repintar.run();
+            })
+            .setNegativeButton("Cancelar", null)
+            .show();
+    }
+}
