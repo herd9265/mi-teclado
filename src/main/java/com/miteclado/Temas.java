@@ -389,7 +389,6 @@ public class Temas {
         TextView t = texto(a, "", 17, letra);
         t.setCompoundDrawables(
             dibujo(a, R.drawable.ic_abajo, letra, 26), null, null, null);
-        t.setClickable(false);
         return t;
     }
 
@@ -461,19 +460,20 @@ public class Temas {
         String[] tamanos = {"Pequeño", "Normal", "Grande", "Muy grande"};
         TextView tamano = renglon(a, lista, "Tamaño:  "
             + tamanos[datos(a).getInt("alto", 1)], letra, fila);
-        fila[0].addView(flecha(a, letra));
-        fila[0].setOnClickListener(v -> new AlertDialog.Builder(a)
+        TextView abrirTamano = flecha(a, letra);
+        fila[0].addView(abrirTamano);
+        abrirTamano.setOnClickListener(v -> new AlertDialog.Builder(a)
             .setTitle("Tamaño")
             .setItems(tamanos, (d, i) -> {
                 datos(a).edit().putInt("alto", i).apply();
                 tamano.setText("Tamaño:  " + tamanos[i]);
             })
             .show());
-        tamano.setOnClickListener(v -> ((View) v.getParent()).performClick());
 
-        TextView mas = renglon(a, lista, "Más opciones", letra, fila);
-        fila[0].addView(flecha(a, letra));
-        mas.setOnClickListener(v -> masOpciones(a));
+        renglon(a, lista, "Más opciones", letra, fila);
+        TextView abrirMas = flecha(a, letra);
+        fila[0].addView(abrirMas);
+        abrirMas.setOnClickListener(v -> masOpciones(a));
 
         LinearLayout opacidad = new LinearLayout(a);
         opacidad.setGravity(Gravity.CENTER_VERTICAL);
