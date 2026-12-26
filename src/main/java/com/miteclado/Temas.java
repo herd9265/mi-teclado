@@ -173,7 +173,7 @@ public class Temas {
         }
         LinearLayout cuadricula = new LinearLayout(a);
         cuadricula.setOrientation(LinearLayout.VERTICAL);
-        if (pestana == 2) cuadricula.setPadding(px(a, 9), 0, px(a, 9), 0);
+        cuadricula.setPadding(px(a, 9), 0, px(a, 9), 0);
         lista.addView(cuadricula);
         if (pestana == 0) listos(a, cuadricula, letra, repintar);
         else tuyos(a, cuadricula, letra, repintar);
@@ -217,7 +217,7 @@ public class Temas {
         }
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(0, -2, 1);
-        int m = pestana == 2 ? px(a, 5) : 0;
+        int m = px(a, 5);
         p.setMargins(m, m, m, m);
         fila.addView(carta, p);
     }
@@ -267,12 +267,6 @@ public class Temas {
         if (imagen == null || !imagen.exists()) {
             vista.addView(teclasDe(a, color), -1, -1);
         }
-        if (pestana != 2) {
-            if (imagen != null && imagen.exists()) {
-                vista.addView(teclasDe(a, color), -1, -1);
-            }
-            return clasica(a, carta, vista, nombre, activo, letra);
-        }
         carta.addView(vista, new LinearLayout.LayoutParams(-1, px(a, 125)));
         LinearLayout pie = new LinearLayout(a);
         pie.setGravity(Gravity.CENTER_VERTICAL);
@@ -315,25 +309,6 @@ public class Temas {
         teclas.setGravity(Gravity.BOTTOM);
         teclas.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
         return teclas;
-    }
-
-    private static View clasica(Activity a, LinearLayout carta, View vista,
-            String nombre, boolean activo, int letra) {
-        carta.setPadding(px(a, 8), px(a, 8), px(a, 8), px(a, 8));
-        carta.addView(vista, new LinearLayout.LayoutParams(-1, px(a, 100)));
-        LinearLayout pie = new LinearLayout(a);
-        pie.setGravity(Gravity.CENTER_VERTICAL);
-        TextView etiqueta = texto(a, nombre, 14, letra);
-        etiqueta.setSingleLine(true);
-        pie.addView(etiqueta, new LinearLayout.LayoutParams(0, -2, 1));
-        pie.addView(texto(a, activo ? "◉" : "○", 34,
-            activo ? 0xFF00B57A : 0xFF999999));
-        carta.addView(pie);
-        LinearLayout borde = new LinearLayout(a);
-        borde.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
-        carta.setBackground(fondo(a, 0, marco(a)));
-        borde.addView(carta, new LinearLayout.LayoutParams(-1, -2));
-        return borde;
     }
 
     private static Drawable circulo(Context c, boolean activo, int letra) {
