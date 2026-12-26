@@ -184,6 +184,18 @@ public class Ajustes extends Activity {
                 View.SCALE_Y, escala)).setDuration(tiempo);
     }
 
+    private void revisarTeclado(View raiz) {
+        android.view.WindowInsets in = raiz.getRootWindowInsets();
+        if (in == null) return;
+        boolean abierto = android.os.Build.VERSION.SDK_INT >= 30
+            ? in.isVisible(android.view.WindowInsets.Type.ime())
+            : in.getSystemWindowInsetBottom() > dp(150);
+        if (abierto != tecladoAbierto) {
+            tecladoAbierto = abierto;
+            ponerIcono();
+        }
+    }
+
     private void ponerIcono() {
         if (flotante == null) return;
         flotante.setForeground(tecladoAbierto
@@ -242,8 +254,6 @@ public class Ajustes extends Activity {
             cabecera.getLayoutParams().height = dp(80) + arriba;
             cabecera.requestLayout();
             raiz.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
-            tecladoAbierto = in.getSystemWindowInsetBottom() > dp(150);
-            ponerIcono();
             return in;
         });
 
@@ -265,6 +275,7 @@ public class Ajustes extends Activity {
         TextView boton = texto(n == 1 ? "＋" : "", 30, 0xFFFFFFFF);
         if (n != 1 && !(n == 3 && Temas.nuevo)) {
             flotante = boton;
+            tecladoAbierto = false;
         }
         if (n != 1) {
             boton.setForeground(new Iconos(5, 0xFFFFFFFF, dp(32)));
@@ -319,7 +330,10 @@ public class Ajustes extends Activity {
         setContentView(raiz);
         animar(raiz);
         raiz.getViewTreeObserver()
-            .addOnGlobalLayoutListener(() -> animar(raiz));
+            .addOnGlobalLayoutListener(() -> {
+                animar(raiz);
+                revisarTeclado(raiz);
+            });
         transicion(columna, n);
     }
 

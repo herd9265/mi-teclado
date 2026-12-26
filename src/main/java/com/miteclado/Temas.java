@@ -139,8 +139,20 @@ public class Temas {
                 i == pestana ? 0xFF00B57A : letra);
             t.setGravity(Gravity.CENTER);
             t.setOnClickListener(v -> {
+                if (n == pestana) return;
+                int lado = n > pestana ? 1 : -1;
                 pestana = n;
-                repintar.run();
+                lista.removeAllViews();
+                pantalla(a, lista, letra, repintar, elegirImagen);
+                for (int k = 1; k < lista.getChildCount(); k++) {
+                    View parte = lista.getChildAt(k);
+                    parte.setAlpha(0f);
+                    parte.setTranslationX(lado * px(a, 60));
+                    parte.animate().alpha(1f).translationX(0f)
+                        .setDuration(260).setInterpolator(
+                            new android.view.animation
+                                .DecelerateInterpolator());
+                }
             });
             barra.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -162,14 +174,9 @@ public class Temas {
             });
             inicio.addView(iniciar, px(a, 140), px(a, 44));
         }
-        if (pestana != 0) {
-            if (guardados(a).length() > 0) {
-                lista.addView(texto(a,
-                    "Mantén presionado un tema para borrarlo.", 13, letra));
-            } else if (pestana == 1) {
-                lista.addView(texto(a, "Aún no tienes temas. Ve a Crear y "
-                    + "toca Iniciar.", 16, letra));
-            }
+        if (pestana == 1 && guardados(a).length() == 0) {
+            lista.addView(texto(a, "Aún no tienes temas. Ve a Crear y "
+                + "toca Iniciar.", 16, letra));
         }
         LinearLayout cuadricula = new LinearLayout(a);
         cuadricula.setOrientation(LinearLayout.VERTICAL);
