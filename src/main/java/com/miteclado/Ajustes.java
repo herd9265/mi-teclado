@@ -106,11 +106,80 @@ public class Ajustes extends Activity {
             Idiomas.anadiendo = false;
             mostrar(1);
         } else if (pagina == 3 && Temas.nuevo) {
-            Temas.nuevo = false;
-            Temas.cancelar(this);
-            mostrar(3);
+            preguntarSalida();
         } else if (pagina != 0) mostrar(0);
         else super.onBackPressed();
+    }
+
+    private void preguntarSalida() {
+        new AlertDialog.Builder(this)
+            .setTitle("¿Guardar el tema?")
+            .setMessage("Si lo descartas, vuelve el diseño que tenías.")
+            .setPositiveButton("Guardar", (d, w) -> {
+                Temas.guardar(this);
+                Temas.nuevo = false;
+                mostrar(3);
+            })
+            .setNegativeButton("Descartar", (d, w) -> {
+                Temas.nuevo = false;
+                Temas.cancelar(this);
+                mostrar(3);
+            })
+            .setNeutralButton("Seguir editando", null)
+            .show();
+    }
+
+    private String vista = "";
+    private int nivelAnterior = 0;
+
+    private void transicion(View contenido, int n) {
+        boolean dentro = (n == 1 && Idiomas.anadiendo)
+            || (n == 3 && Temas.nuevo);
+        int nivel = n == 0 ? 0 : dentro ? 2 : 1;
+        String clave = n + " " + dentro + " " + (n == 3 ? Temas.pestana : 0);
+        if (clave.equals(vista)) return;
+        int lado = vista.isEmpty() ? 0
+            : Integer.compare(nivel, nivelAnterior);
+        vista = clave;
+        nivelAnterior = nivel;
+        contenido.setAlpha(0f);
+        contenido.setTranslationX(lado * dp(48));
+        contenido.animate().alpha(1f).translationX(0f).setDuration(240)
+            .setInterpolator(
+                new android.view.animation.DecelerateInterpolator());
+    }
+
+    // hace que todo lo que se puede tocar se encoja suavemente
+    private void animar(View v) {
+        if (v.hasOnClickListeners() && !"animado".equals(v.getTag())
+                && !(v instanceof android.widget.CompoundButton)
+                && !(v instanceof EditText)) {
+            v.setTag("animado");
+            float escala = v instanceof android.widget.ImageView
+                || v.getLayoutParams() instanceof FrameLayout.LayoutParams
+                ? 0.85f : 0.95f;
+            android.animation.StateListAnimator estados =
+                new android.animation.StateListAnimator();
+            estados.addState(new int[] {android.R.attr.state_pressed},
+                encoger(v, escala, 90));
+            estados.addState(new int[0], encoger(v, 1f, 180));
+            v.setStateListAnimator(estados);
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                animar(g.getChildAt(i));
+            }
+        }
+    }
+
+    private android.animation.ObjectAnimator encoger(
+            View v, float escala, int tiempo) {
+        return android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
+            android.animation.PropertyValuesHolder.ofFloat(
+                View.SCALE_X, escala),
+            android.animation.PropertyValuesHolder.ofFloat(
+                View.SCALE_Y, escala)).setDuration(tiempo);
     }
 
     private int dp(int v) {
@@ -141,20 +210,26 @@ public class Ajustes extends Activity {
         TextView titulo = texto((anadir ? "Añadir idiomas"
                 : n == 3 && Temas.nuevo ? "Tema nuevo" : titulos[n]),
             25, letra);
-        titulo.setPadding(dp(20), 0, dp(20), 0);
-        titulo.setBackgroundColor(barra);
-        titulo.setCompoundDrawables(Temas.dibujo(
-            this, R.drawable.ic_atras, letra, 30), null, null, null);
-        titulo.setCompoundDrawablePadding(dp(16));
+        titulo.setPadding(dp(8), 0, dp(8), 0);
         titulo.setSingleLine(true);
-        titulo.setGravity(Gravity.CENTER_VERTICAL);
-        titulo.setOnClickListener(v -> onBackPressed());
-        columna.addView(titulo, new LinearLayout.LayoutParams(-1, dp(80)));
+        LinearLayout cabecera = new LinearLayout(this);
+        cabecera.setGravity(Gravity.CENTER_VERTICAL);
+        cabecera.setBackgroundColor(barra);
+        cabecera.setPadding(dp(10), 0, dp(20), 0);
+        android.widget.ImageView flecha = new android.widget.ImageView(this);
+        flecha.setImageDrawable(
+            Temas.dibujo(this, R.drawable.ic_atras, letra, 30));
+        flecha.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        flecha.setOnClickListener(v ->
+            v.postDelayed(this::onBackPressed, 120));
+        cabecera.addView(flecha, dp(50), dp(50));
+        cabecera.addView(titulo);
+        columna.addView(cabecera, new LinearLayout.LayoutParams(-1, dp(80)));
         raiz.setOnApplyWindowInsetsListener((v, in) -> {
             int arriba = in.getSystemWindowInsetTop();
-            titulo.setPadding(dp(20), arriba, dp(20), 0);
-            titulo.getLayoutParams().height = dp(80) + arriba;
-            titulo.requestLayout();
+            cabecera.setPadding(dp(10), arriba, dp(20), 0);
+            cabecera.getLayoutParams().height = dp(80) + arriba;
+            cabecera.requestLayout();
             raiz.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
             return in;
         });
@@ -226,6 +301,10 @@ public class Ajustes extends Activity {
         }
         if (!anadir) raiz.addView(boton, p);
         setContentView(raiz);
+        animar(raiz);
+        raiz.getViewTreeObserver()
+            .addOnGlobalLayoutListener(() -> animar(raiz));
+        transicion(columna, n);
     }
 
     private void fila(int tipo, String nombre, View.OnClickListener accion) {

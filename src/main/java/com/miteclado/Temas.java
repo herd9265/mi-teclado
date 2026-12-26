@@ -24,7 +24,7 @@ import org.json.JSONObject;
 
 public class Temas {
 
-    private static int pestana = 0;
+    static int pestana = 0;
 
     // nombre, color de tecla, forma, fondo, color de borde (0 = sin borde)
     private static final Object[][] LISTOS = {
