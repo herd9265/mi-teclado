@@ -84,6 +84,24 @@ public class Temas {
             editor(a, lista, letra, elegirImagen);
             return;
         }
+        LinearLayout barra = caja(a, lista);
+        String[] nombres = {"Todos", "Tuyos", "Crear"};
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            TextView t = texto(a, nombres[i], 19,
+                i == pestana ? 0xFF00B57A : letra);
+            t.setGravity(Gravity.CENTER);
+            if (i == pestana) {
+                t.setPaintFlags(t.getPaintFlags()
+                    | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            }
+            t.setOnClickListener(v -> {
+                pestana = n;
+                repintar.run();
+            });
+            barra.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        if (pestana == 2) {
             LinearLayout inicio = caja(a, lista);
             inicio.setOrientation(LinearLayout.VERTICAL);
             inicio.setGravity(Gravity.CENTER);
@@ -98,22 +116,30 @@ public class Temas {
                 repintar.run();
             });
             inicio.addView(iniciar, px(a, 140), px(a, 44));
+        }
+        if (pestana != 0) {
             if (guardados(a).length() > 0) {
                 lista.addView(texto(a,
                     "Mantén presionado un tema para borrarlo.", 13, letra));
+            } else if (pestana == 1) {
+                lista.addView(texto(a, "Aún no tienes temas. Ve a Crear y "
+                    + "toca Iniciar.", 16, letra));
             }
-            LinearLayout cuadricula = new LinearLayout(a);
-            cuadricula.setOrientation(LinearLayout.VERTICAL);
-            cuadricula.setPadding(px(a, 9), 0, px(a, 9), 0);
-            lista.addView(cuadricula);
-            tuyos(a, cuadricula, letra, repintar);
-            listos(a, cuadricula, letra, repintar);
-            LinearLayout ultima = (LinearLayout)
-                cuadricula.getChildAt(cuadricula.getChildCount() - 1);
+        }
+        LinearLayout cuadricula = new LinearLayout(a);
+        cuadricula.setOrientation(LinearLayout.VERTICAL);
+        if (pestana == 2) cuadricula.setPadding(px(a, 9), 0, px(a, 9), 0);
+        lista.addView(cuadricula);
+        if (pestana == 0) listos(a, cuadricula, letra, repintar);
+        else tuyos(a, cuadricula, letra, repintar);
+        int filas = cuadricula.getChildCount();
+        if (filas > 0) {
+            LinearLayout ultima =
+                (LinearLayout) cuadricula.getChildAt(filas - 1);
             if (ultima.getChildCount() == 1) {
-                ultima.addView(new View(a),
-                    new LinearLayout.LayoutParams(0, 1, 1));
+                poner(a, cuadricula, new View(a));
             }
+        }
         lista.setPadding(0, 0, 0, px(a, 90));
     }
 
@@ -146,7 +172,8 @@ public class Temas {
         }
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(0, -2, 1);
-        p.setMargins(px(a, 5), px(a, 5), px(a, 5), px(a, 5));
+        int m = pestana == 2 ? px(a, 5) : 0;
+        p.setMargins(m, m, m, m);
         fila.addView(carta, p);
     }
 
@@ -193,28 +220,13 @@ public class Temas {
             vista.addView(foto, -1, -1);
         }
         if (imagen == null || !imagen.exists()) {
-            LinearLayout teclas = new LinearLayout(a);
-            teclas.setOrientation(LinearLayout.VERTICAL);
-            int[] rellenos = {0x99000000, 0x33FFFFFF, 0x55FFFFFF,
-                0xFF552222, 0xFF223355, 0xFFFFFFFF};
-            for (int f = 0; f < 3; f++) {
-                LinearLayout linea = new LinearLayout(a);
-                for (int k = 0; k < 7 - f; k++) {
-                    View tecla = new View(a);
-                    GradientDrawable g = new GradientDrawable();
-                    g.setColor(rellenos[color]);
-                    g.setCornerRadius(px(a, 3));
-                    tecla.setBackground(g);
-                    LinearLayout.LayoutParams p =
-                        new LinearLayout.LayoutParams(0, px(a, 18), 1);
-                    p.setMargins(px(a, 2), px(a, 2), px(a, 2), px(a, 2));
-                    linea.addView(tecla, p);
-                }
-                teclas.addView(linea);
+            vista.addView(teclasDe(a, color), -1, -1);
+        }
+        if (pestana != 2) {
+            if (imagen != null && imagen.exists()) {
+                vista.addView(teclasDe(a, color), -1, -1);
             }
-            teclas.setGravity(Gravity.BOTTOM);
-            teclas.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
-            vista.addView(teclas, -1, -1);
+            return clasica(a, carta, vista, nombre, activo, letra);
         }
         carta.addView(vista, new LinearLayout.LayoutParams(-1, px(a, 125)));
         LinearLayout pie = new LinearLayout(a);
@@ -233,6 +245,50 @@ public class Temas {
             .setCornerRadius(px(a, 12));
         carta.setClipToOutline(true);
         return carta;
+    }
+
+    private static View teclasDe(Activity a, int color) {
+        LinearLayout teclas = new LinearLayout(a);
+        teclas.setOrientation(LinearLayout.VERTICAL);
+        int[] rellenos = {0x99000000, 0x33FFFFFF, 0x55FFFFFF,
+            0xFF552222, 0xFF223355, 0xFFFFFFFF};
+        for (int f = 0; f < 3; f++) {
+            LinearLayout linea = new LinearLayout(a);
+            for (int k = 0; k < 7 - f; k++) {
+                View tecla = new View(a);
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(rellenos[color]);
+                g.setCornerRadius(px(a, 3));
+                tecla.setBackground(g);
+                LinearLayout.LayoutParams p =
+                    new LinearLayout.LayoutParams(0, px(a, 18), 1);
+                p.setMargins(px(a, 2), px(a, 2), px(a, 2), px(a, 2));
+                linea.addView(tecla, p);
+            }
+            teclas.addView(linea);
+        }
+        teclas.setGravity(Gravity.BOTTOM);
+        teclas.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
+        return teclas;
+    }
+
+    private static View clasica(Activity a, LinearLayout carta, View vista,
+            String nombre, boolean activo, int letra) {
+        carta.setPadding(px(a, 8), px(a, 8), px(a, 8), px(a, 8));
+        carta.addView(vista, new LinearLayout.LayoutParams(-1, px(a, 100)));
+        LinearLayout pie = new LinearLayout(a);
+        pie.setGravity(Gravity.CENTER_VERTICAL);
+        TextView etiqueta = texto(a, nombre, 14, letra);
+        etiqueta.setSingleLine(true);
+        pie.addView(etiqueta, new LinearLayout.LayoutParams(0, -2, 1));
+        pie.addView(texto(a, activo ? "◉" : "○", 34,
+            activo ? 0xFF00B57A : 0xFF999999));
+        carta.addView(pie);
+        LinearLayout borde = new LinearLayout(a);
+        borde.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
+        carta.setBackground(fondo(a, 0, marco(a)));
+        borde.addView(carta, new LinearLayout.LayoutParams(-1, -2));
+        return borde;
     }
 
     private static Drawable circulo(Context c, boolean activo, int letra) {
