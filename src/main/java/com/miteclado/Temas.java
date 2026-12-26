@@ -108,9 +108,6 @@ public class Temas {
             inicio.setOrientation(LinearLayout.VERTICAL);
             inicio.setGravity(Gravity.CENTER);
             inicio.setPadding(0, px(a, 16), 0, px(a, 12));
-            ImageView icono = new ImageView(a);
-            icono.setImageDrawable(new Iconos(3, letra, px(a, 56)));
-            inicio.addView(icono, px(a, 56), px(a, 48));
             Button iniciar = new Button(a);
             iniciar.setText("Iniciar");
             iniciar.setAllCaps(false);
@@ -139,7 +136,7 @@ public class Temas {
     private static LinearLayout caja(Activity a, LinearLayout lista) {
         LinearLayout c = new LinearLayout(a);
         c.setGravity(Gravity.CENTER_VERTICAL);
-        c.setBackground(fondo(a, 0, 0xFF777777));
+        c.setBackground(fondo(a, 0, marco(a)));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(px(a, 14), px(a, 8), px(a, 14), px(a, 4));
         lista.addView(c, p);
@@ -169,6 +166,7 @@ public class Temas {
                     .putInt("colorBorde", borde)
                     .putBoolean("imagen", false)
                     .remove("opacidad")
+                    .remove("opacidadImagen")
                     .apply();
                 repintar.run();
             });
@@ -221,12 +219,12 @@ public class Temas {
         TextView etiqueta = texto(a, nombre, 14, letra);
         etiqueta.setSingleLine(true);
         pie.addView(etiqueta, new LinearLayout.LayoutParams(0, -2, 1));
-        pie.addView(texto(a, activo ? "◉" : "○", 18,
+        pie.addView(texto(a, activo ? "◉" : "○", 34,
             activo ? 0xFF00B57A : 0xFF999999));
         carta.addView(pie);
         LinearLayout marco = new LinearLayout(a);
         marco.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
-        carta.setBackground(fondo(a, 0, 0xFF777777));
+        carta.setBackground(fondo(a, 0, marco(a)));
         marco.addView(carta, new LinearLayout.LayoutParams(-1, -2));
         return marco;
     }
@@ -260,7 +258,8 @@ public class Temas {
             t.put("id", id);
             t.put("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
-                    "bordes", "colorBorde", "opacidad", "alto", "largos"}) {
+                    "bordes", "colorBorde", "opacidad", "opacidadImagen",
+                    "alto", "largos"}) {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
@@ -287,7 +286,7 @@ public class Temas {
             SharedPreferences.Editor e = datos(a).edit();
             e.putString("tema", id).putBoolean("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
-                    "colorBorde", "opacidad", "alto"}) {
+                    "colorBorde", "opacidad", "opacidadImagen", "alto"}) {
                 if (t.has(k)) e.putInt(k, t.getInt(k));
                 else e.remove(k);
             }
@@ -415,6 +414,45 @@ public class Temas {
             .show();
     }
 
+    static void verde(SeekBar barra) {
+        android.content.res.ColorStateList color =
+            android.content.res.ColorStateList.valueOf(0xFF00B57A);
+        barra.setProgressTintList(color);
+        barra.setThumbTintList(color);
+    }
+
+    static int marco(Context c) {
+        boolean oscuro = (c.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        return oscuro ? 0xFF3A3A3A : 0xFFDDDDDD;
+    }
+
+    private static void medidor(Activity a, LinearLayout lista,
+            String nombre, String clave, int inicial, int letra) {
+        LinearLayout fila = new LinearLayout(a);
+        fila.setGravity(Gravity.CENTER_VERTICAL);
+        lista.addView(fila);
+        int actual = datos(a).getInt(clave, inicial);
+        fila.addView(texto(a, "Opacidad\n" + nombre, 15, letra));
+        SeekBar barra = new SeekBar(a);
+        barra.setMax(100);
+        barra.setProgress(actual);
+        verde(barra);
+        fila.addView(barra, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView porciento = texto(a, actual + "%", 17, letra);
+        fila.addView(porciento);
+        barra.setOnSeekBarChangeListener(
+                new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean u) {
+                porciento.setText(p + "%");
+                datos(a).edit().putInt(clave, p).apply();
+            }
+            public void onStartTrackingTouch(SeekBar b) { }
+            public void onStopTrackingTouch(SeekBar b) { }
+        });
+    }
+
     private static void editor(Activity a, LinearLayout lista, int letra,
             Runnable elegirImagen) {
         LinearLayout imagen = caja(a, lista);
@@ -475,26 +513,8 @@ public class Temas {
         fila[0].addView(abrirMas);
         abrirMas.setOnClickListener(v -> masOpciones(a));
 
-        LinearLayout opacidad = new LinearLayout(a);
-        opacidad.setGravity(Gravity.CENTER_VERTICAL);
-        lista.addView(opacidad);
-        int actual = datos(a).getInt("opacidad", 80);
-        opacidad.addView(texto(a, "Opacidad:", 16, letra));
-        SeekBar barra = new SeekBar(a);
-        barra.setMax(100);
-        barra.setProgress(actual);
-        opacidad.addView(barra, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView porciento = texto(a, actual + "%", 18, letra);
-        opacidad.addView(porciento);
-        barra.setOnSeekBarChangeListener(
-                new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar b, int p, boolean u) {
-                porciento.setText(p + "%");
-                datos(a).edit().putInt("opacidad", p).apply();
-            }
-            public void onStartTrackingTouch(SeekBar b) { }
-            public void onStopTrackingTouch(SeekBar b) { }
-        });
+        medidor(a, lista, "Teclas:", "opacidad", 80, letra);
+        medidor(a, lista, "Imagen:", "opacidadImagen", 100, letra);
         lista.setPadding(0, 0, 0, px(a, 90));
     }
 }

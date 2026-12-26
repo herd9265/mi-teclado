@@ -326,6 +326,7 @@ public class Ajustes extends Activity {
         TextView t = texto(nombre + ": " + actual + unidad, 16, letra);
         lista.addView(t);
         SeekBar control = new SeekBar(this);
+        Temas.verde(control);
         control.setMax(maximo);
         control.setProgress(actual);
         control.setPadding(dp(30), dp(8), dp(30), dp(16));
@@ -368,6 +369,7 @@ public class Ajustes extends Activity {
             + actual + " ms", 16, letra);
         lista.addView(t);
         SeekBar barra = new SeekBar(this);
+        Temas.verde(barra);
         barra.setMax(9);
         barra.setProgress((actual - 150) / 50);
         barra.setPadding(dp(30), dp(8), dp(30), dp(90));

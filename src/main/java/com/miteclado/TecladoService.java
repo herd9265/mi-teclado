@@ -187,6 +187,8 @@ public class TecladoService extends InputMethodService {
         fondo.requestLayout();
         teclas.requestLayout();
         teclas.removeAllViews();
+        fondo.setImageAlpha(getSharedPreferences("diseno", 0)
+            .getInt("opacidadImagen", 100) * 255 / 100);
         ((View) teclas.getParent()).setBackgroundColor(
             getSharedPreferences("diseno", 0).getInt("base", 0xFF202124));
         for (String fila : filas()) {

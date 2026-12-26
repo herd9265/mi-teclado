@@ -128,7 +128,7 @@ public class Idiomas {
         buscador.setHint("🔍  Buscar idioma");
         android.graphics.drawable.GradientDrawable borde =
             new android.graphics.drawable.GradientDrawable();
-        borde.setStroke(3, 0xFF888888);
+        borde.setStroke(3, Temas.marco(a));
         borde.setCornerRadius(30);
         buscador.setBackground(borde);
         buscador.setPadding(40, 30, 40, 30);
