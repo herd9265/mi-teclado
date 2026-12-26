@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -69,6 +70,13 @@ public class Temas {
     }
 
     static boolean nuevo = false;
+
+    static Drawable dibujo(Context c, int id, int color, int tamano) {
+        Drawable d = c.getDrawable(id).mutate();
+        d.setTint(color);
+        d.setBounds(0, 0, px(c, tamano), px(c, tamano));
+        return d;
+    }
 
     static void pantalla(Activity a, LinearLayout lista, int letra,
             Runnable repintar, Runnable elegirImagen) {
@@ -377,6 +385,14 @@ public class Temas {
         return t;
     }
 
+    private static TextView flecha(Activity a, int letra) {
+        TextView t = texto(a, "", 17, letra);
+        t.setCompoundDrawables(
+            dibujo(a, R.drawable.ic_abajo, letra, 26), null, null, null);
+        t.setClickable(false);
+        return t;
+    }
+
     private static void masOpciones(Activity a) {
         LinearLayout temporal = new LinearLayout(a);
         Diseno.botones(a, temporal);
@@ -418,7 +434,9 @@ public class Temas {
         }
         imagen.addView(muestra,
             new LinearLayout.LayoutParams(0, px(a, 80), 1));
-        TextView agregar = texto(a, "⊕\nAgregar imagen", 16, letra);
+        TextView agregar = texto(a, "Agregar imagen", 16, letra);
+        agregar.setCompoundDrawables(null,
+            dibujo(a, R.drawable.ic_mas, letra, 40), null, null);
         agregar.setGravity(Gravity.CENTER);
         imagen.addView(agregar, new LinearLayout.LayoutParams(0, -2, 1));
         imagen.setOnClickListener(v -> elegirImagen.run());
@@ -426,7 +444,9 @@ public class Temas {
 
         LinearLayout[] fila = new LinearLayout[1];
         renglon(a, lista, "Agregar bordes", letra, fila);
-        TextView lapiz = texto(a, "✏️", 17, letra);
+        TextView lapiz = texto(a, "", 17, letra);
+        lapiz.setCompoundDrawables(
+            dibujo(a, R.drawable.ic_lapiz, letra, 26), null, null, null);
         lapiz.setOnClickListener(v -> elegir(a, "Color del borde",
             new String[] {"Blanco", "Rojo", "Azul", "Verde", "Morado",
                 "Amarillo"},
@@ -441,7 +461,7 @@ public class Temas {
         String[] tamanos = {"Pequeño", "Normal", "Grande", "Muy grande"};
         TextView tamano = renglon(a, lista, "Tamaño:  "
             + tamanos[datos(a).getInt("alto", 1)], letra, fila);
-        fila[0].addView(texto(a, "⌄", 20, letra));
+        fila[0].addView(flecha(a, letra));
         fila[0].setOnClickListener(v -> new AlertDialog.Builder(a)
             .setTitle("Tamaño")
             .setItems(tamanos, (d, i) -> {
@@ -452,7 +472,7 @@ public class Temas {
         tamano.setOnClickListener(v -> ((View) v.getParent()).performClick());
 
         TextView mas = renglon(a, lista, "Más opciones", letra, fila);
-        fila[0].addView(texto(a, "⌄", 20, letra));
+        fila[0].addView(flecha(a, letra));
         mas.setOnClickListener(v -> masOpciones(a));
 
         LinearLayout opacidad = new LinearLayout(a);

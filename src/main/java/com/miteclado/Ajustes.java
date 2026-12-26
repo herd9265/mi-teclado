@@ -136,12 +136,17 @@ public class Ajustes extends Activity {
         raiz.addView(columna);
 
         boolean anadir = n == 1 && Idiomas.anadiendo;
-        TextView titulo = texto((n == 0 ? "" : "←  ")
-            + (anadir ? "Añadir idiomas"
+        TextView titulo = texto((anadir ? "Añadir idiomas"
                 : n == 3 && Temas.nuevo ? "Tema nuevo" : titulos[n]),
             25, letra);
         titulo.setPadding(dp(20), dp(24), dp(20), dp(24));
         titulo.setBackgroundColor(barra);
+        if (n != 0) {
+            titulo.setCompoundDrawables(Temas.dibujo(
+                this, R.drawable.ic_atras, letra, 30), null, null, null);
+            titulo.setCompoundDrawablePadding(dp(16));
+            titulo.setGravity(Gravity.CENTER_VERTICAL);
+        }
         if (n != 0) titulo.setOnClickListener(v -> onBackPressed());
         columna.addView(titulo, new LinearLayout.LayoutParams(-1, -2));
 
@@ -193,8 +198,10 @@ public class Ajustes extends Activity {
             });
         }
         if (n == 3 && Temas.nuevo) {
-            boton.setForeground(null);
-            boton.setText("✓");
+            boton.setText("");
+            boton.setForeground(Temas.dibujo(
+                this, R.drawable.ic_guardar, 0xFFFFFFFF, 32));
+            boton.setForegroundGravity(Gravity.CENTER);
             boton.setOnClickListener(v -> {
                 Temas.guardar(this);
                 Temas.nuevo = false;
