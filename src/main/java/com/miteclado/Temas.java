@@ -70,6 +70,50 @@ public class Temas {
     }
 
     static boolean nuevo = false;
+    private static java.util.Map<String, ?> anterior;
+    private static final String[] DEL_EDITOR = {"color", "forma", "base",
+        "bordes", "colorBorde", "opacidad", "opacidadImagen", "alto",
+        "largos", "imagen", "tema"};
+
+    // deja el editor como nuevo y recuerda lo que había
+    private static void empezar(Activity a) {
+        anterior = new java.util.HashMap<>(datos(a).getAll());
+        File foto = new File(a.getFilesDir(), "fondo");
+        File copia = new File(a.getFilesDir(), "fondo_anterior");
+        try {
+            if (foto.exists()) copiar(foto, copia);
+            else copia.delete();
+        } catch (Exception e) {
+            copia.delete();
+        }
+        SharedPreferences.Editor e = datos(a).edit();
+        for (String k : DEL_EDITOR) e.remove(k);
+        e.putBoolean("imagen", false).apply();
+    }
+
+    // si se sale sin guardar, vuelve el diseño que estaba puesto
+    static void cancelar(Activity a) {
+        if (anterior == null) return;
+        File copia = new File(a.getFilesDir(), "fondo_anterior");
+        try {
+            if (copia.exists()) {
+                copiar(copia, new File(a.getFilesDir(), "fondo"));
+            }
+        } catch (Exception e) {
+            Toast.makeText(a, "No se pudo recuperar la imagen",
+                Toast.LENGTH_SHORT).show();
+        }
+        SharedPreferences.Editor e = datos(a).edit();
+        for (String k : DEL_EDITOR) {
+            Object v = anterior.get(k);
+            if (v instanceof Integer) e.putInt(k, (Integer) v);
+            else if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
+            else if (v instanceof String) e.putString(k, (String) v);
+            else e.remove(k);
+        }
+        e.putLong("version", System.currentTimeMillis()).apply();
+        anterior = null;
+    }
 
     static Drawable dibujo(Context c, int id, int color, int tamano) {
         Drawable d = c.getDrawable(id).mutate();
@@ -112,6 +156,7 @@ public class Temas {
             iniciar.setTextColor(0xFFFFFFFF);
             iniciar.setBackground(fondo(a, 0xFF00B57A, 0));
             iniciar.setOnClickListener(v -> {
+                empezar(a);
                 nuevo = true;
                 repintar.run();
             });

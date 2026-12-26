@@ -107,6 +107,7 @@ public class Ajustes extends Activity {
             mostrar(1);
         } else if (pagina == 3 && Temas.nuevo) {
             Temas.nuevo = false;
+            Temas.cancelar(this);
             mostrar(3);
         } else if (pagina != 0) mostrar(0);
         else super.onBackPressed();
