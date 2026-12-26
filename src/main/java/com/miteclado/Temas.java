@@ -68,13 +68,19 @@ public class Temas {
         return t;
     }
 
+    static boolean nuevo = false;
+
     static void pantalla(Activity a, LinearLayout lista, int letra,
             Runnable repintar, Runnable elegirImagen) {
-        LinearLayout barra = new LinearLayout(a);
+        if (nuevo) {
+            editor(a, lista, letra, elegirImagen);
+            return;
+        }
+        LinearLayout barra = caja(a, lista);
         String[] nombres = {"Todos", "Tuyos", "Crear"};
         for (int i = 0; i < 3; i++) {
             int n = i;
-            TextView t = texto(a, nombres[i], 18,
+            TextView t = texto(a, nombres[i], 19,
                 i == pestana ? 0xFF00B57A : letra);
             t.setGravity(Gravity.CENTER);
             if (i == pestana) {
@@ -87,10 +93,49 @@ public class Temas {
             });
             barra.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        lista.addView(barra);
         if (pestana == 0) listos(a, lista, letra, repintar);
         else if (pestana == 1) tuyos(a, lista, letra, repintar);
-        else crear(a, lista, letra, elegirImagen);
+        else {
+            LinearLayout inicio = caja(a, lista);
+            inicio.setOrientation(LinearLayout.VERTICAL);
+            inicio.setGravity(Gravity.CENTER);
+            inicio.setPadding(0, px(a, 16), 0, px(a, 12));
+            ImageView icono = new ImageView(a);
+            icono.setImageDrawable(new Iconos(3, letra, px(a, 56)));
+            inicio.addView(icono, px(a, 56), px(a, 48));
+            Button iniciar = new Button(a);
+            iniciar.setText("Iniciar");
+            iniciar.setAllCaps(false);
+            iniciar.setTextColor(0xFFFFFFFF);
+            iniciar.setBackground(fondo(a, 0xFF00B57A, 0));
+            iniciar.setOnClickListener(v -> {
+                nuevo = true;
+                repintar.run();
+            });
+            inicio.addView(iniciar, px(a, 140), px(a, 44));
+            if (guardados(a).length() > 0) {
+                tuyos(a, lista, letra, repintar);
+            }
+        }
+        lista.setPadding(0, 0, 0, px(a, 90));
+    }
+
+    private static GradientDrawable fondo(Context c, int relleno, int borde) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(relleno);
+        g.setCornerRadius(px(c, 8));
+        if (borde != 0) g.setStroke(px(c, 1), borde);
+        return g;
+    }
+
+    private static LinearLayout caja(Activity a, LinearLayout lista) {
+        LinearLayout c = new LinearLayout(a);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setBackground(fondo(a, 0, 0xFF777777));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(px(a, 14), px(a, 8), px(a, 14), px(a, 4));
+        lista.addView(c, p);
+        return c;
     }
 
     private static void listos(Activity a, LinearLayout lista, int letra,
@@ -163,9 +208,19 @@ public class Temas {
         teclas.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
         vista.addView(teclas, -1, -1);
         carta.addView(vista, new LinearLayout.LayoutParams(-1, px(a, 100)));
-        carta.addView(texto(a, (activo ? "◉ " : "○ ") + nombre, 14,
-            activo ? 0xFF00B57A : letra));
-        return carta;
+        LinearLayout pie = new LinearLayout(a);
+        pie.setGravity(Gravity.CENTER_VERTICAL);
+        TextView etiqueta = texto(a, nombre, 14, letra);
+        etiqueta.setSingleLine(true);
+        pie.addView(etiqueta, new LinearLayout.LayoutParams(0, -2, 1));
+        pie.addView(texto(a, activo ? "◉" : "○", 18,
+            activo ? 0xFF00B57A : 0xFF999999));
+        carta.addView(pie);
+        LinearLayout marco = new LinearLayout(a);
+        marco.setPadding(px(a, 4), px(a, 4), px(a, 4), px(a, 4));
+        carta.setBackground(fondo(a, 0, 0xFF777777));
+        marco.addView(carta, new LinearLayout.LayoutParams(-1, -2));
+        return marco;
     }
 
     private static JSONArray guardados(Context c) {
@@ -182,7 +237,7 @@ public class Temas {
             StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private static void guardar(Activity a) {
+    static void guardar(Activity a) {
         try {
             SharedPreferences d = datos(a);
             JSONArray lista = guardados(a);
@@ -244,7 +299,7 @@ public class Temas {
         JSONArray todos = guardados(a);
         if (todos.length() == 0) {
             lista.addView(texto(a, "Aún no tienes temas. Ve a Crear y "
-                + "toca Guardar tema.", 16, letra));
+                + "toca Iniciar.", 16, letra));
             return;
         }
         lista.addView(texto(a, "Mantén presionado un tema para borrarlo.",
@@ -289,26 +344,6 @@ public class Temas {
         }
     }
 
-    private static void opcion(Activity a, LinearLayout lista, String s,
-            int letra, Runnable accion) {
-        TextView t = texto(a, s, 17, letra);
-        t.setOnClickListener(v -> accion.run());
-        lista.addView(t);
-    }
-
-    private static void interruptor(Activity a, LinearLayout lista,
-            String nombre, String clave, boolean inicial, int letra) {
-        Switch s = new Switch(a);
-        s.setText(nombre);
-        s.setTextSize(17);
-        s.setTextColor(letra);
-        s.setPadding(px(a, 14), px(a, 10), px(a, 14), px(a, 10));
-        s.setChecked(datos(a).getBoolean(clave, inicial));
-        s.setOnCheckedChangeListener((v, si) ->
-            datos(a).edit().putBoolean(clave, si).apply());
-        lista.addView(s, new LinearLayout.LayoutParams(-1, -2));
-    }
-
     private static void elegir(Activity a, String titulo, String[] nombres,
             int[] valores, String clave) {
         new AlertDialog.Builder(a)
@@ -318,57 +353,128 @@ public class Temas {
             .show();
     }
 
-    private static void crear(Activity a, LinearLayout lista, int letra,
-            Runnable elegirImagen) {
-        opcion(a, lista, "🖼  Agregar imagen o GIF", letra, elegirImagen);
-        opcion(a, lista, "Quitar imagen", letra, () ->
-            datos(a).edit().putBoolean("imagen", false).apply());
-        opcion(a, lista, "Color de fondo", letra, () ->
-            elegir(a, "Color de fondo",
-                new String[] {"Gris", "Negro", "Claro", "Morado",
-                    "Verde", "Azul"},
-                new int[] {0xFF202124, 0xFF000000, 0xFFD5D8DE, 0xFF3A1C5A,
-                    0xFF0E4D3A, 0xFF10294D}, "base"));
-        interruptor(a, lista, "Agregar bordes", "bordes", false, letra);
-        opcion(a, lista, "✏️  Color del borde", letra, () ->
-            elegir(a, "Color del borde",
-                new String[] {"Blanco", "Rojo", "Azul", "Verde", "Morado",
-                    "Amarillo"},
-                new int[] {0xFFFFFFFF, 0xFFFF1744, 0xFF00B0FF, 0xFF00E676,
-                    0xFFD500F9, 0xFFFFEA00}, "colorBorde"));
-        interruptor(a, lista, "Símbolos", "largos", true, letra);
+    private static void cambio(Activity a, LinearLayout fila,
+            String clave, boolean inicial) {
+        Switch s = new Switch(a);
+        s.setChecked(datos(a).getBoolean(clave, inicial));
+        int[][] estados = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new android.content.res.ColorStateList(estados,
+            new int[] {0xFF00B57A, 0xFF999999}));
+        s.setTrackTintList(new android.content.res.ColorStateList(estados,
+            new int[] {0x8800B57A, 0x66999999}));
+        s.setOnCheckedChangeListener((v, si) ->
+            datos(a).edit().putBoolean(clave, si).apply());
+        s.setPadding(0, 0, px(a, 12), 0);
+        fila.addView(s);
+    }
 
+    private static TextView renglon(Activity a, LinearLayout lista,
+            String nombre, int letra, LinearLayout[] salida) {
+        LinearLayout fila = caja(a, lista);
+        TextView t = texto(a, nombre, 17, letra);
+        fila.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        salida[0] = fila;
+        return t;
+    }
+
+    private static void masOpciones(Activity a) {
         LinearLayout temporal = new LinearLayout(a);
         Diseno.botones(a, temporal);
         String[] nombres = {"Color de teclas", "Forma de teclas",
-            "Animación al pulsar", "Tamaño"};
-        for (int i = 0; i < nombres.length; i++) {
-            Button original = (Button) temporal.getChildAt(i);
-            opcion(a, lista, nombres[i], letra, original::performClick);
-        }
+            "Animación al pulsar", "Color de fondo", "Quitar imagen"};
+        new AlertDialog.Builder(a)
+            .setTitle("Más opciones")
+            .setItems(nombres, (d, i) -> {
+                if (i < 3) {
+                    temporal.getChildAt(i).performClick();
+                } else if (i == 3) {
+                    elegir(a, "Color de fondo",
+                        new String[] {"Gris", "Negro", "Claro", "Morado",
+                            "Verde", "Azul"},
+                        new int[] {0xFF202124, 0xFF000000, 0xFFD5D8DE,
+                            0xFF3A1C5A, 0xFF0E4D3A, 0xFF10294D}, "base");
+                } else {
+                    datos(a).edit().putBoolean("imagen", false).apply();
+                }
+            })
+            .show();
+    }
 
+    private static void editor(Activity a, LinearLayout lista, int letra,
+            Runnable elegirImagen) {
+        LinearLayout imagen = caja(a, lista);
+        imagen.setPadding(px(a, 12), px(a, 12), px(a, 12), px(a, 12));
+        ImageView muestra = new ImageView(a);
+        File foto = new File(a.getFilesDir(), "fondo");
+        if (datos(a).getBoolean("imagen", true) && foto.exists()) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 4;
+            muestra.setImageBitmap(
+                BitmapFactory.decodeFile(foto.getPath(), o));
+            muestra.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        } else {
+            muestra.setImageResource(android.R.drawable.ic_menu_gallery);
+            muestra.setColorFilter(letra);
+        }
+        imagen.addView(muestra,
+            new LinearLayout.LayoutParams(0, px(a, 80), 1));
+        TextView agregar = texto(a, "⊕\nAgregar imagen", 16, letra);
+        agregar.setGravity(Gravity.CENTER);
+        imagen.addView(agregar, new LinearLayout.LayoutParams(0, -2, 1));
+        imagen.setOnClickListener(v -> elegirImagen.run());
+        agregar.setOnClickListener(v -> elegirImagen.run());
+
+        LinearLayout[] fila = new LinearLayout[1];
+        renglon(a, lista, "Agregar bordes", letra, fila);
+        TextView lapiz = texto(a, "✏️", 17, letra);
+        lapiz.setOnClickListener(v -> elegir(a, "Color del borde",
+            new String[] {"Blanco", "Rojo", "Azul", "Verde", "Morado",
+                "Amarillo"},
+            new int[] {0xFFFFFFFF, 0xFFFF1744, 0xFF00B0FF, 0xFF00E676,
+                0xFFD500F9, 0xFFFFEA00}, "colorBorde"));
+        fila[0].addView(lapiz);
+        cambio(a, fila[0], "bordes", false);
+
+        renglon(a, lista, "Símbolos", letra, fila);
+        cambio(a, fila[0], "largos", true);
+
+        String[] tamanos = {"Pequeño", "Normal", "Grande", "Muy grande"};
+        TextView tamano = renglon(a, lista, "Tamaño:  "
+            + tamanos[datos(a).getInt("alto", 1)], letra, fila);
+        fila[0].addView(texto(a, "⌄", 20, letra));
+        fila[0].setOnClickListener(v -> new AlertDialog.Builder(a)
+            .setTitle("Tamaño")
+            .setItems(tamanos, (d, i) -> {
+                datos(a).edit().putInt("alto", i).apply();
+                tamano.setText("Tamaño:  " + tamanos[i]);
+            })
+            .show());
+        tamano.setOnClickListener(v -> ((View) v.getParent()).performClick());
+
+        TextView mas = renglon(a, lista, "Más opciones", letra, fila);
+        fila[0].addView(texto(a, "⌄", 20, letra));
+        mas.setOnClickListener(v -> masOpciones(a));
+
+        LinearLayout opacidad = new LinearLayout(a);
+        opacidad.setGravity(Gravity.CENTER_VERTICAL);
+        lista.addView(opacidad);
         int actual = datos(a).getInt("opacidad", 80);
-        TextView t = texto(a, "Opacidad: " + actual + "%", 17, letra);
-        lista.addView(t);
+        opacidad.addView(texto(a, "Opacidad:", 16, letra));
         SeekBar barra = new SeekBar(a);
         barra.setMax(100);
         barra.setProgress(actual);
-        barra.setPadding(px(a, 24), px(a, 8), px(a, 24), px(a, 16));
+        opacidad.addView(barra, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView porciento = texto(a, actual + "%", 18, letra);
+        opacidad.addView(porciento);
         barra.setOnSeekBarChangeListener(
                 new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int p, boolean u) {
-                t.setText("Opacidad: " + p + "%");
+                porciento.setText(p + "%");
                 datos(a).edit().putInt("opacidad", p).apply();
             }
             public void onStartTrackingTouch(SeekBar b) { }
             public void onStopTrackingTouch(SeekBar b) { }
         });
-        lista.addView(barra, new LinearLayout.LayoutParams(-1, -2));
-
-        Button listo = new Button(a);
-        listo.setText("✓  Guardar tema");
-        listo.setOnClickListener(v -> guardar(a));
-        lista.addView(listo);
         lista.setPadding(0, 0, 0, px(a, 90));
     }
 }

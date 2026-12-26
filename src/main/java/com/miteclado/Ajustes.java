@@ -103,6 +103,9 @@ public class Ajustes extends Activity {
         if (pagina == 1 && Idiomas.anadiendo) {
             Idiomas.anadiendo = false;
             mostrar(1);
+        } else if (pagina == 3 && Temas.nuevo) {
+            Temas.nuevo = false;
+            mostrar(3);
         } else if (pagina != 0) mostrar(0);
         else super.onBackPressed();
     }
@@ -134,7 +137,9 @@ public class Ajustes extends Activity {
 
         boolean anadir = n == 1 && Idiomas.anadiendo;
         TextView titulo = texto((n == 0 ? "" : "←  ")
-            + (anadir ? "Añadir idiomas" : titulos[n]), 25, letra);
+            + (anadir ? "Añadir idiomas"
+                : n == 3 && Temas.nuevo ? "Tema nuevo" : titulos[n]),
+            25, letra);
         titulo.setPadding(dp(20), dp(24), dp(20), dp(24));
         titulo.setBackgroundColor(barra);
         if (n != 0) titulo.setOnClickListener(v -> onBackPressed());
@@ -186,6 +191,22 @@ public class Ajustes extends Activity {
                 Idiomas.anadiendo = true;
                 mostrar(1);
             });
+        }
+        if (n == 3 && Temas.nuevo) {
+            boton.setForeground(null);
+            boton.setText("✓");
+            boton.setOnClickListener(v -> {
+                Temas.guardar(this);
+                Temas.nuevo = false;
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(prueba.getWindowToken(), 0);
+                mostrar(3);
+            });
+            prueba.setVisibility(View.VISIBLE);
+            prueba.requestFocus();
+            prueba.postDelayed(() ->
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .showSoftInput(prueba, 0), 250);
         }
         if (!anadir) raiz.addView(boton, p);
         setContentView(raiz);
@@ -387,6 +408,7 @@ public class Ajustes extends Activity {
             getSharedPreferences("diseno", 0).edit()
                 .putBoolean("imagen", true)
                 .putLong("version", System.currentTimeMillis()).apply();
+            mostrar(pagina);
             Toast.makeText(this, "Fondo guardado",
                 Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
