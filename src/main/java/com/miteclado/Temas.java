@@ -128,23 +128,23 @@ public class Temas {
             editor(a, lista, letra, elegirImagen);
             return;
         }
-        LinearLayout barra = caja(a, lista);
+        LinearLayout marcoBarra = caja(a, lista);
+        marcoBarra.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout barra = new LinearLayout(a);
+        marcoBarra.addView(barra, new LinearLayout.LayoutParams(-1, -2));
         String[] nombres = {"Todos", "Tuyos", "Crear"};
         for (int i = 0; i < 3; i++) {
             int n = i;
             TextView t = texto(a, nombres[i], 19,
                 i == pestana ? 0xFF00B57A : letra);
             t.setGravity(Gravity.CENTER);
-            if (i == pestana) {
-                t.setPaintFlags(t.getPaintFlags()
-                    | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-            }
             t.setOnClickListener(v -> {
                 pestana = n;
                 repintar.run();
             });
             barra.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         }
+        linea(a, marcoBarra);
         if (pestana == 2) {
             LinearLayout inicio = caja(a, lista);
             inicio.setOrientation(LinearLayout.VERTICAL);
@@ -204,6 +204,29 @@ public class Temas {
         p.setMargins(px(a, 14), px(a, 8), px(a, 14), px(a, 4));
         lista.addView(c, p);
         return c;
+    }
+
+    private static int pestanaAnterior = -1;
+
+    private static void linea(Activity a, LinearLayout marcoBarra) {
+        LinearLayout carril = new LinearLayout(a);
+        carril.setWeightSum(3);
+        LinearLayout hueco = new LinearLayout(a);
+        hueco.setGravity(Gravity.CENTER);
+        View raya = new View(a);
+        raya.setBackground(fondo(a, 0xFF00B57A, 0));
+        hueco.addView(raya, px(a, 56), px(a, 4));
+        carril.addView(hueco, new LinearLayout.LayoutParams(0, -2, 1));
+        marcoBarra.addView(carril, new LinearLayout.LayoutParams(-1, -2));
+        int desde = pestanaAnterior < 0 ? pestana : pestanaAnterior;
+        int hasta = pestana;
+        pestanaAnterior = pestana;
+        hueco.post(() -> {
+            hueco.setTranslationX(desde * hueco.getWidth());
+            hueco.animate().translationX(hasta * hueco.getWidth())
+                .setDuration(260).setInterpolator(
+                    new android.view.animation.DecelerateInterpolator());
+        });
     }
 
     private static void poner(Activity a, LinearLayout cuadricula,
@@ -466,6 +489,17 @@ public class Temas {
         return t;
     }
 
+    private static void abrir(Activity a, TextView flecha,
+            AlertDialog menu) {
+        flecha.setCompoundDrawables(
+            dibujo(a, R.drawable.ic_arriba, 0xFF00B57A, 26),
+            null, null, null);
+        menu.setOnDismissListener(d -> flecha.setCompoundDrawables(
+            dibujo(a, R.drawable.ic_abajo,
+                flecha.getCurrentTextColor(), 26), null, null, null));
+        menu.show();
+    }
+
     private static TextView flecha(Activity a, int letra) {
         TextView t = texto(a, "", 17, letra);
         t.setCompoundDrawables(
@@ -473,12 +507,12 @@ public class Temas {
         return t;
     }
 
-    private static void masOpciones(Activity a) {
+    private static AlertDialog masOpciones(Activity a) {
         LinearLayout temporal = new LinearLayout(a);
         Diseno.botones(a, temporal);
         String[] nombres = {"Color de teclas", "Forma de teclas",
             "Animación al pulsar", "Color de fondo", "Quitar imagen"};
-        new AlertDialog.Builder(a)
+        return new AlertDialog.Builder(a)
             .setTitle("Más opciones")
             .setItems(nombres, (d, i) -> {
                 if (i < 3) {
@@ -493,7 +527,7 @@ public class Temas {
                     datos(a).edit().putBoolean("imagen", false).apply();
                 }
             })
-            .show();
+            .create();
     }
 
     static void verde(SeekBar barra) {
@@ -582,18 +616,20 @@ public class Temas {
             + tamanos[datos(a).getInt("alto", 1)], letra, fila);
         TextView abrirTamano = flecha(a, letra);
         fila[0].addView(abrirTamano);
-        abrirTamano.setOnClickListener(v -> new AlertDialog.Builder(a)
+        abrirTamano.setOnClickListener(v -> abrir(a, abrirTamano,
+            new AlertDialog.Builder(a)
             .setTitle("Tamaño")
             .setItems(tamanos, (d, i) -> {
                 datos(a).edit().putInt("alto", i).apply();
                 tamano.setText("Tamaño:  " + tamanos[i]);
             })
-            .show());
+            .create()));
 
         renglon(a, lista, "Más opciones", letra, fila);
         TextView abrirMas = flecha(a, letra);
         fila[0].addView(abrirMas);
-        abrirMas.setOnClickListener(v -> masOpciones(a));
+        abrirMas.setOnClickListener(v ->
+            abrir(a, abrirMas, masOpciones(a)));
 
         medidor(a, lista, "Teclas:", "opacidad", 80, letra);
         medidor(a, lista, "Imagen:", "opacidadImagen", 100, letra);

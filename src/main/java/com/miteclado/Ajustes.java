@@ -130,6 +130,8 @@ public class Ajustes extends Activity {
     }
 
     private String vista = "";
+    private TextView flotante;
+    private boolean tecladoAbierto;
     private int nivelAnterior = 0;
 
     private void transicion(View contenido, int n) {
@@ -182,6 +184,14 @@ public class Ajustes extends Activity {
                 View.SCALE_Y, escala)).setDuration(tiempo);
     }
 
+    private void ponerIcono() {
+        if (flotante == null) return;
+        flotante.setForeground(tecladoAbierto
+            ? Temas.dibujo(this, R.drawable.ic_teclado_abierto,
+                0xFFFFFFFF, 32)
+            : new Iconos(5, 0xFFFFFFFF, dp(32)));
+    }
+
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
@@ -205,6 +215,7 @@ public class Ajustes extends Activity {
         LinearLayout columna = new LinearLayout(this);
         columna.setOrientation(LinearLayout.VERTICAL);
         raiz.addView(columna);
+        flotante = null;
 
         boolean anadir = n == 1 && Idiomas.anadiendo;
         TextView titulo = texto((anadir ? "Añadir idiomas"
@@ -231,6 +242,8 @@ public class Ajustes extends Activity {
             cabecera.getLayoutParams().height = dp(80) + arriba;
             cabecera.requestLayout();
             raiz.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
+            tecladoAbierto = in.getSystemWindowInsetBottom() > dp(150);
+            ponerIcono();
             return in;
         });
 
@@ -250,6 +263,9 @@ public class Ajustes extends Activity {
         llenar(n);
 
         TextView boton = texto(n == 1 ? "＋" : "", 30, 0xFFFFFFFF);
+        if (n != 1 && !(n == 3 && Temas.nuevo)) {
+            flotante = boton;
+        }
         if (n != 1) {
             boton.setForeground(new Iconos(5, 0xFFFFFFFF, dp(32)));
             boton.setForegroundGravity(Gravity.CENTER);
@@ -263,7 +279,7 @@ public class Ajustes extends Activity {
         boton.setOnClickListener(v -> {
             InputMethodManager imm = (InputMethodManager)
                 getSystemService(INPUT_METHOD_SERVICE);
-            if (prueba.getVisibility() == View.GONE) {
+            if (!tecladoAbierto) {
                 prueba.setVisibility(View.VISIBLE);
                 prueba.requestFocus();
                 prueba.post(() -> imm.showSoftInput(prueba, 0));
