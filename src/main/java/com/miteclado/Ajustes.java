@@ -100,7 +100,10 @@ public class Ajustes extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (pagina != 0) mostrar(0);
+        if (pagina == 1 && Idiomas.anadiendo) {
+            Idiomas.anadiendo = false;
+            mostrar(1);
+        } else if (pagina != 0) mostrar(0);
         else super.onBackPressed();
     }
 
@@ -129,10 +132,12 @@ public class Ajustes extends Activity {
         columna.setOrientation(LinearLayout.VERTICAL);
         raiz.addView(columna);
 
-        TextView titulo = texto((n == 0 ? "" : "←  ") + titulos[n],
-            22, letra);
+        boolean anadir = n == 1 && Idiomas.anadiendo;
+        TextView titulo = texto((n == 0 ? "" : "←  ")
+            + (anadir ? "Añadir idiomas" : titulos[n]), 25, letra);
+        titulo.setPadding(dp(20), dp(24), dp(20), dp(24));
         titulo.setBackgroundColor(barra);
-        if (n != 0) titulo.setOnClickListener(v -> mostrar(0));
+        if (n != 0) titulo.setOnClickListener(v -> onBackPressed());
         columna.addView(titulo, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView rollo = new ScrollView(this);
@@ -150,7 +155,11 @@ public class Ajustes extends Activity {
 
         llenar(n);
 
-        TextView boton = texto("⌨", 26, 0xFFFFFFFF);
+        TextView boton = texto(n == 1 ? "＋" : "", 30, 0xFFFFFFFF);
+        if (n != 1) {
+            boton.setForeground(new Iconos(5, 0xFFFFFFFF, dp(32)));
+            boton.setForegroundGravity(Gravity.CENTER);
+        }
         boton.setGravity(Gravity.CENTER);
         boton.setPadding(0, 0, 0, 0);
         GradientDrawable circulo = new GradientDrawable();
@@ -172,25 +181,24 @@ public class Ajustes extends Activity {
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
             dp(60), dp(60), Gravity.BOTTOM | Gravity.END);
         p.setMargins(0, 0, dp(20), dp(70));
-        raiz.addView(boton, p);
+        if (n == 1) {
+            boton.setOnClickListener(v -> {
+                Idiomas.anadiendo = true;
+                mostrar(1);
+            });
+        }
+        if (!anadir) raiz.addView(boton, p);
         setContentView(raiz);
     }
 
-    private void fila(String emoji, String icono, String nombre,
-            View.OnClickListener accion) {
-        TextView t = texto(nombre, 19, letra);
+    private void fila(int tipo, String nombre, View.OnClickListener accion) {
+        TextView t = texto(nombre, 20, letra);
         t.setGravity(Gravity.CENTER_VERTICAL);
-        int id = getResources().getIdentifier(
-            icono, "drawable", getPackageName());
-        if (id == 0) {
-            t.setText(emoji + "   " + nombre);
-        } else {
-            Drawable d = getDrawable(id).mutate();
-            d.setTint(letra);
-            d.setBounds(0, 0, dp(28), dp(28));
-            t.setCompoundDrawables(d, null, null, null);
-            t.setCompoundDrawablePadding(dp(16));
-        }
+        Drawable d = new Iconos(tipo, letra, dp(30));
+        d.setBounds(0, 0, dp(30), dp(30));
+        t.setCompoundDrawables(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(18));
+        t.setPadding(dp(18), dp(18), dp(18), dp(18));
         t.setOnClickListener(accion);
         lista.addView(t);
     }
@@ -206,12 +214,12 @@ public class Ajustes extends Activity {
         Diseno.botones(this, temporal);
 
         if (n == 0) {
-            fila("🌐", "ic_idioma", "Idioma", v -> mostrar(1));
-            fila("✏️", "ic_escritura", "Escritura", v -> mostrar(2));
-            fila("🎨", "ic_tema", "Tema", v -> mostrar(3));
-            fila("⌨️", "ic_teclado", "Posición del teclado",
+            fila(0, "Idioma", v -> mostrar(1));
+            fila(1, "Escritura", v -> mostrar(2));
+            fila(2, "Tema", v -> mostrar(3));
+            fila(3, "Posición del teclado",
                 v -> mostrar(4));
-            fila("🔊", "ic_sonido", "Sonido y vibración",
+            fila(4, "Sonido y vibración",
                 v -> mostrar(5));
         } else if (n == 1) {
             Idiomas.pantalla(this, lista, letra, () -> mostrar(1));

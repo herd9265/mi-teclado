@@ -35,7 +35,7 @@ public class Idiomas {
         {"tr", "Turco", "cçgğiıoösşuü"},
         {"id", "Indonesio", ""}};
 
-    private static boolean anadiendo = false;
+    static boolean anadiendo = false;
 
     private static SharedPreferences datos(Context c) {
         return c.getSharedPreferences("diseno", 0);
@@ -83,15 +83,33 @@ public class Idiomas {
         return t;
     }
 
+    private static LinearLayout renglon(Activity a, String nombre,
+            String marca, int letra) {
+        LinearLayout r = new LinearLayout(a);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout textos = new LinearLayout(a);
+        textos.setOrientation(LinearLayout.VERTICAL);
+        TextView arriba = texto(a, nombre, 20, letra);
+        arriba.setPadding(arriba.getPaddingLeft(), 0, 0, 0);
+        TextView abajo = texto(a, "Diseño: press key", 14, 0xFF888888);
+        abajo.setPadding(abajo.getPaddingLeft(), 0, 0, 0);
+        textos.addView(arriba);
+        textos.addView(abajo);
+        r.addView(textos, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(texto(a, marca, 30, 0xFF00B57A));
+        int p = arriba.getPaddingLeft() / 2;
+        r.setPadding(0, p, 0, p);
+        return r;
+    }
+
     static void pantalla(Activity a, LinearLayout lista, int letra,
             Runnable repintar) {
         ArrayList<String> activos = activos(a);
         if (!anadiendo) {
             for (String codigo : activos) {
                 boolean este = codigo.equals(actual(a));
-                TextView t = texto(a, (este ? "◉  " : "○  ")
-                    + buscar(codigo)[1] + "\n      Diseño: Press key",
-                    18, letra);
+                LinearLayout t = renglon(a, buscar(codigo)[1],
+                    este ? "◉" : "", letra);
                 t.setOnClickListener(v -> {
                     datos(a).edit().putString("idioma", codigo).apply();
                     repintar.run();
@@ -104,22 +122,16 @@ public class Idiomas {
             }
             lista.addView(texto(a, "Mantén presionado para quitar uno.",
                 13, letra));
-            TextView mas = texto(a, "＋  Añadir idiomas", 19, 0xFF00B57A);
-            mas.setOnClickListener(v -> {
-                anadiendo = true;
-                repintar.run();
-            });
-            lista.addView(mas);
             return;
         }
-        TextView volver = texto(a, "✓  Listo", 19, 0xFF00B57A);
-        volver.setOnClickListener(v -> {
-            anadiendo = false;
-            repintar.run();
-        });
-        lista.addView(volver);
         EditText buscador = new EditText(a);
-        buscador.setHint("Buscar idioma");
+        buscador.setHint("🔍  Buscar idioma");
+        android.graphics.drawable.GradientDrawable borde =
+            new android.graphics.drawable.GradientDrawable();
+        borde.setStroke(3, 0xFF888888);
+        borde.setCornerRadius(30);
+        buscador.setBackground(borde);
+        buscador.setPadding(40, 30, 40, 30);
         buscador.setSingleLine(true);
         buscador.setTextColor(letra);
         buscador.setHintTextColor(0xFF888888);
@@ -144,8 +156,7 @@ public class Idiomas {
         for (String[] i : TODOS) {
             if (!i[1].toLowerCase().contains(filtro)) continue;
             boolean puesto = activos(a).contains(i[0]);
-            TextView t = texto(a, (puesto ? "✓  " : "⊕  ") + i[1], 18,
-                puesto ? 0xFF00B57A : letra);
+            LinearLayout t = renglon(a, i[1], puesto ? "✓" : "⊕", letra);
             t.setOnClickListener(v -> {
                 ArrayList<String> nuevos = activos(a);
                 if (!nuevos.contains(i[0])) nuevos.add(i[0]);

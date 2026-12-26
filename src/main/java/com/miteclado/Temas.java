@@ -77,6 +77,10 @@ public class Temas {
             TextView t = texto(a, nombres[i], 18,
                 i == pestana ? 0xFF00B57A : letra);
             t.setGravity(Gravity.CENTER);
+            if (i == pestana) {
+                t.setPaintFlags(t.getPaintFlags()
+                    | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            }
             t.setOnClickListener(v -> {
                 pestana = n;
                 repintar.run();
