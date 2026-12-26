@@ -228,14 +228,14 @@ public class Ajustes extends Activity {
     }
 
     private void fila(int tipo, String nombre, View.OnClickListener accion) {
-        TextView t = texto(nombre, 20, letra);
+        TextView t = texto(nombre, 16, letra);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER_VERTICAL);
-        Drawable d = new Iconos(tipo, letra, dp(30));
-        d.setBounds(0, 0, dp(30), dp(30));
+        Drawable d = new Iconos(tipo, letra, dp(24));
+        d.setBounds(0, 0, dp(24), dp(24));
         t.setCompoundDrawables(d, null, null, null);
-        t.setCompoundDrawablePadding(dp(18));
-        t.setPadding(dp(18), dp(18), dp(18), dp(18));
+        t.setCompoundDrawablePadding(dp(32));
+        t.setPadding(dp(18), dp(16), dp(18), dp(16));
         t.setOnClickListener(accion);
         lista.addView(t);
     }
