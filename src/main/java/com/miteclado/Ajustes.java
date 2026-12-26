@@ -139,20 +139,20 @@ public class Ajustes extends Activity {
         boolean anadir = n == 1 && Idiomas.anadiendo;
         TextView titulo = texto((anadir ? "Añadir idiomas"
                 : n == 3 && Temas.nuevo ? "Tema nuevo" : titulos[n]),
-            21, letra);
-        titulo.setPadding(dp(16), 0, dp(16), 0);
+            25, letra);
+        titulo.setPadding(dp(20), 0, dp(20), 0);
         titulo.setBackgroundColor(barra);
         titulo.setCompoundDrawables(Temas.dibujo(
-            this, R.drawable.ic_atras, letra, 24), null, null, null);
-        titulo.setCompoundDrawablePadding(dp(28));
+            this, R.drawable.ic_atras, letra, 30), null, null, null);
+        titulo.setCompoundDrawablePadding(dp(16));
         titulo.setSingleLine(true);
         titulo.setGravity(Gravity.CENTER_VERTICAL);
         titulo.setOnClickListener(v -> onBackPressed());
-        columna.addView(titulo, new LinearLayout.LayoutParams(-1, dp(56)));
+        columna.addView(titulo, new LinearLayout.LayoutParams(-1, dp(80)));
         raiz.setOnApplyWindowInsetsListener((v, in) -> {
             int arriba = in.getSystemWindowInsetTop();
-            titulo.setPadding(dp(16), arriba, dp(16), 0);
-            titulo.getLayoutParams().height = dp(56) + arriba;
+            titulo.setPadding(dp(20), arriba, dp(20), 0);
+            titulo.getLayoutParams().height = dp(80) + arriba;
             titulo.requestLayout();
             raiz.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
             return in;
@@ -228,14 +228,14 @@ public class Ajustes extends Activity {
     }
 
     private void fila(int tipo, String nombre, View.OnClickListener accion) {
-        TextView t = texto(nombre, 16, letra);
+        TextView t = texto(nombre, 20, letra);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER_VERTICAL);
-        Drawable d = new Iconos(tipo, letra, dp(24));
-        d.setBounds(0, 0, dp(24), dp(24));
+        Drawable d = new Iconos(tipo, letra, dp(30));
+        d.setBounds(0, 0, dp(30), dp(30));
         t.setCompoundDrawables(d, null, null, null);
-        t.setCompoundDrawablePadding(dp(32));
-        t.setPadding(dp(18), dp(16), dp(18), dp(16));
+        t.setCompoundDrawablePadding(dp(18));
+        t.setPadding(dp(18), dp(18), dp(18), dp(18));
         t.setOnClickListener(accion);
         lista.addView(t);
     }
