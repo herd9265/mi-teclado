@@ -44,8 +44,9 @@ public class Ajustes extends Activity {
             : android.R.style.Theme_DeviceDefault_Light_NoActionBar);
         super.onCreate(estado);
         letra = oscuro ? 0xFFFFFFFF : 0xFF1B1B1B;
-        fondo = oscuro ? 0xFF000000 : 0xFFFFFFFF;
-        barra = oscuro ? 0xFF333333 : 0xFFEEEEEE;
+        fondo = oscuro ? 0xFF141414 : 0xFFFFFFFF;
+        getWindow().getDecorView().setBackgroundColor(fondo);
+        barra = oscuro ? 0xFF222222 : 0xFFEEEEEE;
         gris = oscuro ? 0xFFBBBBBB : 0xFF666666;
         if (estado != null) pagina = estado.getInt("pagina");
         mostrar(pagina);
@@ -141,13 +142,11 @@ public class Ajustes extends Activity {
             25, letra);
         titulo.setPadding(dp(20), dp(24), dp(20), dp(24));
         titulo.setBackgroundColor(barra);
-        if (n != 0) {
-            titulo.setCompoundDrawables(Temas.dibujo(
-                this, R.drawable.ic_atras, letra, 30), null, null, null);
-            titulo.setCompoundDrawablePadding(dp(16));
-            titulo.setGravity(Gravity.CENTER_VERTICAL);
-        }
-        if (n != 0) titulo.setOnClickListener(v -> onBackPressed());
+        titulo.setCompoundDrawables(Temas.dibujo(
+            this, R.drawable.ic_atras, letra, 30), null, null, null);
+        titulo.setCompoundDrawablePadding(dp(16));
+        titulo.setGravity(Gravity.CENTER_VERTICAL);
+        titulo.setOnClickListener(v -> onBackPressed());
         columna.addView(titulo, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView rollo = new ScrollView(this);

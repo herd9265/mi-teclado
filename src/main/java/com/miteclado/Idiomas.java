@@ -96,10 +96,39 @@ public class Idiomas {
         textos.addView(arriba);
         textos.addView(abajo);
         r.addView(textos, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(texto(a, marca, 30, 0xFF00B57A));
+        TextView senal = texto(a, "", 14, letra);
+        android.graphics.drawable.Drawable d = null;
+        if (marca.equals("punto")) d = punto(a);
+        else if (marca.equals("listo")) {
+            d = Temas.dibujo(a, R.drawable.ic_listo, 0xFF00B57A, 32);
+        } else if (marca.equals("mas")) {
+            d = Temas.dibujo(a, R.drawable.ic_mas, 0xFF00B57A, 32);
+        }
+        senal.setCompoundDrawables(d, null, null, null);
+        r.addView(senal);
         int p = arriba.getPaddingLeft() / 2;
         r.setPadding(0, p, 0, p);
         return r;
+    }
+
+    private static android.graphics.drawable.Drawable punto(Activity a) {
+        float dp = a.getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable aro =
+            new android.graphics.drawable.GradientDrawable();
+        aro.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        aro.setStroke(Math.round(3 * dp), 0xFF00B57A);
+        android.graphics.drawable.GradientDrawable centro =
+            new android.graphics.drawable.GradientDrawable();
+        centro.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        centro.setColor(0xFF00B57A);
+        android.graphics.drawable.LayerDrawable capas =
+            new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[] {aro, centro});
+        int hueco = Math.round(7 * dp);
+        capas.setLayerInset(1, hueco, hueco, hueco, hueco);
+        int lado = Math.round(30 * dp);
+        capas.setBounds(0, 0, lado, lado);
+        return capas;
     }
 
     static void pantalla(Activity a, LinearLayout lista, int letra,
@@ -109,7 +138,7 @@ public class Idiomas {
             for (String codigo : activos) {
                 boolean este = codigo.equals(actual(a));
                 LinearLayout t = renglon(a, buscar(codigo)[1],
-                    este ? "◉" : "", letra);
+                    este ? "punto" : "", letra);
                 t.setOnClickListener(v -> {
                     datos(a).edit().putString("idioma", codigo).apply();
                     repintar.run();
@@ -125,7 +154,11 @@ public class Idiomas {
             return;
         }
         EditText buscador = new EditText(a);
-        buscador.setHint("🔍  Buscar idioma");
+        buscador.setHint("Buscar idioma");
+        buscador.setCompoundDrawables(
+            Temas.dibujo(a, R.drawable.ic_buscar, 0xFF888888, 24),
+            null, null, null);
+        buscador.setCompoundDrawablePadding(24);
         android.graphics.drawable.GradientDrawable borde =
             new android.graphics.drawable.GradientDrawable();
         borde.setStroke(3, Temas.marco(a));
@@ -156,7 +189,7 @@ public class Idiomas {
         for (String[] i : TODOS) {
             if (!i[1].toLowerCase().contains(filtro)) continue;
             boolean puesto = activos(a).contains(i[0]);
-            LinearLayout t = renglon(a, i[1], puesto ? "✓" : "⊕", letra);
+            LinearLayout t = renglon(a, i[1], puesto ? "listo" : "mas", letra);
             t.setOnClickListener(v -> {
                 ArrayList<String> nuevos = activos(a);
                 if (!nuevos.contains(i[0])) nuevos.add(i[0]);
