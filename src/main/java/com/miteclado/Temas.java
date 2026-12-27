@@ -76,6 +76,12 @@ public class Temas {
     private static final java.util.ArrayList<View> puntos =
         new java.util.ArrayList<>();
 
+    // al entrar a Temas siempre se empieza en Todos
+    static void reiniciar() {
+        pestana = 0;
+        pestanaAnterior = -1;
+    }
+
     static void deslizar(int paso) {
         if (irA != null) irA.accept(pestana + paso);
     }
@@ -267,11 +273,18 @@ public class Temas {
         int desde = pestanaAnterior < 0 ? pestana : pestanaAnterior;
         int hasta = pestana;
         pestanaAnterior = pestana;
-        hueco.post(() -> {
-            hueco.setTranslationX(desde * hueco.getWidth());
-            hueco.animate().translationX(hasta * hueco.getWidth())
-                .setDuration(260).setInterpolator(
-                    new android.view.animation.DecelerateInterpolator());
+        // se coloca antes de dibujar, para que no destelle en "Todos"
+        hueco.getViewTreeObserver().addOnPreDrawListener(
+                new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                hueco.getViewTreeObserver().removeOnPreDrawListener(this);
+                hueco.setTranslationX(desde * hueco.getWidth());
+                hueco.animate().translationX(hasta * hueco.getWidth())
+                    .setDuration(260).setInterpolator(
+                        new android.view.animation.DecelerateInterpolator());
+                return true;
+            }
         });
     }
 

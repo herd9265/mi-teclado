@@ -139,7 +139,26 @@ public class Ajustes extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (pagina == 3 && !Temas.nuevo) {
+            Temas.reiniciar();
+            mostrar(3);
+        }
+    }
+
+    // cierra el teclado de prueba para que no se vea cambiar el diseño
+    private void cerrarTeclado() {
+        View foco = getCurrentFocus();
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(
+                getWindow().getDecorView().getWindowToken(), 0);
+        if (foco instanceof EditText) foco.setVisibility(View.GONE);
+    }
+
     private void preguntarSalida() {
+        cerrarTeclado();
         new AlertDialog.Builder(this)
             .setTitle("¿Guardar el tema?")
             .setMessage("Si lo descartas, vuelve el diseño que tenías.")
@@ -148,12 +167,15 @@ public class Ajustes extends Activity {
                 Temas.nuevo = false;
                 mostrar(3);
             })
-            .setNegativeButton("Descartar", (d, w) -> {
-                Temas.nuevo = false;
-                Temas.cancelar(this);
-                mostrar(3);
-            })
-            .setNeutralButton("Seguir editando", null)
+            .setNegativeButton("Descartar", (d, w) ->
+                // espera a que el teclado termine de bajar
+                getWindow().getDecorView().postDelayed(() -> {
+                    Temas.nuevo = false;
+                    Temas.cancelar(this);
+                    mostrar(3);
+                }, 350))
+            .setNeutralButton("Seguir editando", (d, w) -> mostrar(3))
+            .setOnCancelListener(d -> mostrar(3))
             .show();
     }
 
@@ -403,7 +425,10 @@ public class Ajustes extends Activity {
         if (n == 0) {
             fila(0, "Idioma", v -> mostrar(1));
             fila(1, "Escritura", v -> mostrar(2));
-            fila(2, "Tema", v -> mostrar(3));
+            fila(2, "Tema", v -> {
+                Temas.reiniciar();
+                mostrar(3);
+            });
             fila(3, "Posición del teclado",
                 v -> mostrar(4));
             fila(4, "Sonido y vibración",
