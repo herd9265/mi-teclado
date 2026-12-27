@@ -70,6 +70,43 @@ public class Temas {
     }
 
     static boolean nuevo = false;
+    private static java.util.function.IntConsumer irA;
+    private static final java.util.ArrayList<String> ids =
+        new java.util.ArrayList<>();
+    private static final java.util.ArrayList<View> puntos =
+        new java.util.ArrayList<>();
+
+    static void deslizar(int paso) {
+        if (irA != null) irA.accept(pestana + paso);
+    }
+
+    private static void registrar(String id, View carta) {
+        ids.add(id);
+        puntos.add(carta.findViewWithTag("radio"));
+    }
+
+    // mueve la marca al tema elegido sin redibujar la pantalla
+    private static void marcar(Activity a, View carta, String id,
+            int letra) {
+        for (int i = 0; i < ids.size(); i++) {
+            View punto = puntos.get(i);
+            boolean activo = ids.get(i).equals(id);
+            punto.setBackground(circulo(a, activo, letra));
+            if (activo) {
+                punto.setScaleX(0.2f);
+                punto.setScaleY(0.2f);
+                punto.animate().scaleX(1f).scaleY(1f).setDuration(380)
+                    .setInterpolator(
+                        new android.view.animation.OvershootInterpolator(3));
+            }
+        }
+        View vista = ((android.view.ViewGroup) carta).getChildAt(0);
+        vista.setScaleX(1.15f);
+        vista.setScaleY(1.15f);
+        vista.animate().scaleX(1f).scaleY(1f).setDuration(420)
+            .setInterpolator(
+                new android.view.animation.DecelerateInterpolator());
+    }
     private static java.util.Map<String, ?> anterior;
     private static final String[] DEL_EDITOR = {"color", "forma", "base",
         "bordes", "colorBorde", "opacidad", "opacidadImagen", "alto",
@@ -128,6 +165,23 @@ public class Temas {
             editor(a, lista, letra, elegirImagen);
             return;
         }
+        ids.clear();
+        puntos.clear();
+        irA = n -> {
+            if (n == pestana || n < 0 || n > 2) return;
+            int lado = n > pestana ? 1 : -1;
+            pestana = n;
+            lista.removeAllViews();
+            pantalla(a, lista, letra, repintar, elegirImagen);
+            for (int k = 1; k < lista.getChildCount(); k++) {
+                View parte = lista.getChildAt(k);
+                parte.setAlpha(0f);
+                parte.setTranslationX(lado * px(a, 90));
+                parte.animate().alpha(1f).translationX(0f)
+                    .setDuration(280).setInterpolator(
+                        new android.view.animation.DecelerateInterpolator());
+            }
+        };
         LinearLayout marcoBarra = caja(a, lista);
         marcoBarra.setOrientation(LinearLayout.VERTICAL);
         LinearLayout barra = new LinearLayout(a);
@@ -138,22 +192,7 @@ public class Temas {
             TextView t = texto(a, nombres[i], 19,
                 i == pestana ? 0xFF00B57A : letra);
             t.setGravity(Gravity.CENTER);
-            t.setOnClickListener(v -> {
-                if (n == pestana) return;
-                int lado = n > pestana ? 1 : -1;
-                pestana = n;
-                lista.removeAllViews();
-                pantalla(a, lista, letra, repintar, elegirImagen);
-                for (int k = 1; k < lista.getChildCount(); k++) {
-                    View parte = lista.getChildAt(k);
-                    parte.setAlpha(0f);
-                    parte.setTranslationX(lado * px(a, 60));
-                    parte.animate().alpha(1f).translationX(0f)
-                        .setDuration(260).setInterpolator(
-                            new android.view.animation
-                                .DecelerateInterpolator());
-                }
-            });
+            t.setOnClickListener(v -> irA.accept(n));
             barra.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         }
         linea(a, marcoBarra);
@@ -272,8 +311,9 @@ public class Temas {
                     .remove("opacidad")
                     .remove("opacidadImagen")
                     .apply();
-                repintar.run();
+                marcar(a, carta, id, letra);
             });
+            registrar(id, carta);
             poner(a, lista, carta);
         }
     }
@@ -305,6 +345,7 @@ public class Temas {
         etiqueta.setSingleLine(true);
         pie.addView(etiqueta, new LinearLayout.LayoutParams(0, -2, 1));
         View radio = new View(a);
+        radio.setTag("radio");
         radio.setBackground(circulo(a, activo, letra));
         pie.addView(radio, px(a, 22), px(a, 22));
         carta.addView(pie, new LinearLayout.LayoutParams(-1, px(a, 44)));
@@ -443,7 +484,7 @@ public class Temas {
             int n = i;
             carta.setOnClickListener(v -> {
                 usar(a, t);
-                repintar.run();
+                marcar(a, carta, id, letra);
             });
             carta.setOnLongClickListener(v -> {
                 new AlertDialog.Builder(a)
@@ -459,6 +500,7 @@ public class Temas {
                     .show();
                 return true;
             });
+            registrar(id, carta);
             poner(a, lista, carta);
         }
     }
@@ -557,14 +599,17 @@ public class Temas {
         fila.setGravity(Gravity.CENTER_VERTICAL);
         lista.addView(fila);
         int actual = datos(a).getInt(clave, inicial);
-        fila.addView(texto(a, "Opacidad\n" + nombre, 15, letra));
+        fila.addView(texto(a, "Opacidad\n" + nombre, 15, letra),
+            px(a, 96), -2);
         SeekBar barra = new SeekBar(a);
         barra.setMax(100);
         barra.setProgress(actual);
         verde(barra);
         fila.addView(barra, new LinearLayout.LayoutParams(0, -2, 1));
         TextView porciento = texto(a, actual + "%", 17, letra);
-        fila.addView(porciento);
+        porciento.setGravity(Gravity.END);
+        porciento.setSingleLine(true);
+        fila.addView(porciento, px(a, 80), -2);
         barra.setOnSeekBarChangeListener(
                 new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int p, boolean u) {

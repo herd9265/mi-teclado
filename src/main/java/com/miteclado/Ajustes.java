@@ -111,6 +111,34 @@ public class Ajustes extends Activity {
         else super.onBackPressed();
     }
 
+    private float inicioX, inicioY;
+    private boolean deslizando;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int accion = e.getActionMasked();
+        if (accion == android.view.MotionEvent.ACTION_DOWN) {
+            inicioX = e.getRawX();
+            inicioY = e.getRawY();
+            deslizando = false;
+        } else if (deslizando) {
+            return true;
+        } else if (accion == android.view.MotionEvent.ACTION_MOVE
+                && pagina == 3 && !Temas.nuevo) {
+            float dx = e.getRawX() - inicioX;
+            float dy = e.getRawY() - inicioY;
+            if (Math.abs(dx) > dp(50) && Math.abs(dx) > 2 * Math.abs(dy)) {
+                deslizando = true;
+                // suelta lo que se estaba tocando para que no se active
+                e.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(e);
+                Temas.deslizar(dx > 0 ? 1 : -1);
+                return true;
+            }
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
     private void preguntarSalida() {
         new AlertDialog.Builder(this)
             .setTitle("¿Guardar el tema?")

@@ -56,6 +56,14 @@ public class TecladoService extends InputMethodService {
         super.onCreate();
         alCambiar = (datos, clave) -> {
             if (teclas == null) return;
+            if ("opacidadImagen".equals(clave)) {
+                fondo.setImageAlpha(datos.getInt(clave, 100) * 255 / 100);
+                return;
+            }
+            if ("opacidad".equals(clave)) {
+                repasarTeclas();
+                return;
+            }
             if ("version".equals(clave) || "imagen".equals(clave)) {
                 cargarFondo();
             }
@@ -137,6 +145,20 @@ public class TecladoService extends InputMethodService {
         if (toca != mayus) {
             mayus = toca;
             pintar();
+        }
+    }
+
+    private void repasarTeclas() {
+        for (int i = 0; i < teclas.getChildCount(); i++) {
+            LinearLayout linea = (LinearLayout) teclas.getChildAt(i);
+            for (int j = 0; j < linea.getChildCount(); j++) {
+                TextView t = (TextView) linea.getChildAt(j);
+                if (!(t.getBackground() instanceof InsetDrawable)) continue;
+                GradientDrawable forma = (GradientDrawable)
+                    ((InsetDrawable) t.getBackground()).getDrawable();
+                Diseno.aplicar(this, t, forma);
+                Temas.retocar(this, t, forma);
+            }
         }
     }
 
