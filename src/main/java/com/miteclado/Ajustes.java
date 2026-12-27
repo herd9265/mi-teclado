@@ -132,6 +132,8 @@ public class Ajustes extends Activity {
     private String vista = "";
     private TextView flotante;
     private boolean tecladoAbierto;
+    private Iconos icono;
+    private android.animation.ValueAnimator giro;
     private int nivelAnterior = 0;
 
     private void transicion(View contenido, int n) {
@@ -197,11 +199,17 @@ public class Ajustes extends Activity {
     }
 
     private void ponerIcono() {
-        if (flotante == null) return;
-        flotante.setForeground(tecladoAbierto
-            ? Temas.dibujo(this, R.drawable.ic_teclado_abierto,
-                0xFFFFFFFF, 32)
-            : new Iconos(5, 0xFFFFFFFF, dp(32)));
+        if (flotante == null || icono == null) return;
+        if (giro != null) giro.cancel();
+        Iconos actual = icono;
+        giro = android.animation.ValueAnimator.ofFloat(
+            actual.giro(), tecladoAbierto ? 1f : 0f);
+        giro.setDuration(300);
+        giro.setInterpolator(
+            new android.view.animation.AccelerateDecelerateInterpolator());
+        giro.addUpdateListener(a ->
+            actual.girar((float) a.getAnimatedValue()));
+        giro.start();
     }
 
     private int dp(int v) {
@@ -278,7 +286,8 @@ public class Ajustes extends Activity {
             tecladoAbierto = false;
         }
         if (n != 1) {
-            boton.setForeground(new Iconos(5, 0xFFFFFFFF, dp(32)));
+            icono = new Iconos(5, 0xFFFFFFFF, dp(32));
+            boton.setForeground(icono);
             boton.setForegroundGravity(Gravity.CENTER);
         }
         boton.setGravity(Gravity.CENTER);
@@ -298,6 +307,9 @@ public class Ajustes extends Activity {
                 imm.hideSoftInputFromWindow(prueba.getWindowToken(), 0);
                 prueba.setVisibility(View.GONE);
             }
+            // revisa de nuevo cuando el teclado termina de moverse
+            v.postDelayed(() -> revisarTeclado(v), 350);
+            v.postDelayed(() -> revisarTeclado(v), 700);
         });
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
             dp(60), dp(60), Gravity.BOTTOM | Gravity.END);

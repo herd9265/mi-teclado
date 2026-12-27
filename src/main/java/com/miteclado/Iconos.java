@@ -11,6 +11,15 @@ public class Iconos extends Drawable {
 
     private final int tipo, tamano;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float giro = 0;
+
+    // 0 = flecha hacia abajo, 1 = flecha hacia arriba
+    float giro() { return giro; }
+
+    void girar(float valor) {
+        giro = valor;
+        invalidateSelf();
+    }
 
     Iconos(int tipo, int color, int tamano) {
         this.tipo = tipo;
@@ -61,8 +70,10 @@ public class Iconos extends Drawable {
             }
             c.drawLine(8, 15.5f + y, 16, 15.5f + y, p);
             if (tipo == 5) {
-                c.drawLine(9, 19, 12, 22, p);
-                c.drawLine(12, 22, 15, 19, p);
+                float lados = 19 + 3 * giro;
+                float punta = 22 - 3 * giro;
+                c.drawLine(9, lados, 12, punta, p);
+                c.drawLine(12, punta, 15, lados, p);
             }
         } else {
             Path bocina = new Path();
