@@ -142,8 +142,8 @@ public class Ajustes extends Activity {
     @Override
     protected void onRestart() {
         super.onRestart();
-        if (pagina == 3 && !Temas.nuevo) {
-            Temas.reiniciar();
+        if (pagina == 3 && !eligiendoImagen) {
+            Temas.reiniciar(this);
             mostrar(3);
         }
     }
@@ -155,6 +155,15 @@ public class Ajustes extends Activity {
             .hideSoftInputFromWindow(
                 getWindow().getDecorView().getWindowToken(), 0);
         if (foco instanceof EditText) foco.setVisibility(View.GONE);
+    }
+
+    private boolean eligiendoImagen;
+
+    // onResume llega siempre después de volver de la galería
+    @Override
+    protected void onResume() {
+        super.onResume();
+        eligiendoImagen = false;
     }
 
     private void preguntarSalida() {
@@ -426,7 +435,7 @@ public class Ajustes extends Activity {
             fila(0, "Idioma", v -> mostrar(1));
             fila(1, "Escritura", v -> mostrar(2));
             fila(2, "Tema", v -> {
-                Temas.reiniciar();
+                Temas.reiniciar(this);
                 mostrar(3);
             });
             fila(3, "Posición del teclado",
@@ -468,6 +477,7 @@ public class Ajustes extends Activity {
                 Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 in.addCategory(Intent.CATEGORY_OPENABLE);
                 in.setType("image/*");
+                eligiendoImagen = true;
                 startActivityForResult(in, 1);
             });
         } else if (n == 4) {

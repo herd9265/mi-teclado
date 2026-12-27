@@ -83,7 +83,11 @@ public class Temas {
         new java.util.ArrayList<>();
 
     // al entrar a Temas siempre se empieza en Todos
-    static void reiniciar() {
+    static void reiniciar(Activity a) {
+        if (nuevo) {
+            nuevo = false;
+            cancelar(a);
+        }
         pestana = 0;
         pestanaAnterior = -1;
     }
@@ -603,12 +607,17 @@ public class Temas {
             .create();
     }
 
+    private static void activar(View v, boolean si) {
+        v.setEnabled(si);
+        v.animate().alpha(si ? 1f : 0.3f).setDuration(200);
+    }
+
     private static void coloresDeTecla(Activity a) {
+        int[] tipos = {0, 1, 2, 5};
         Selector.abrir(a, "Color de teclas",
-            new String[] {"Oscuro", "Sin fondo", "Cristal", "Neón rojo",
-                "Neón azul", "Blanco"},
+            new String[] {"Oscuro", "Sin fondo", "Cristal", "Blanco"},
             i -> datos(a).edit().remove("colorTecla")
-                .putInt("color", i).apply(),
+                .putInt("color", tipos[i]).apply(),
             datos(a).getInt("colorTecla", 0xFFE53935),
             c -> datos(a).edit().putInt("colorTecla", c).apply())
             .show();
@@ -702,15 +711,16 @@ public class Temas {
         TextView lapiz = texto(a, "", 17, letra);
         lapiz.setCompoundDrawables(
             dibujo(a, R.drawable.ic_lapiz, letra, 26), null, null, null);
-        lapiz.setOnClickListener(v -> {
-            LinearLayout f = (LinearLayout) v.getParent();
-            // el interruptor refleja que los bordes quedaron activos
-            coloresDeBorde(a).setOnDismissListener(x ->
-                ((Switch) f.getChildAt(f.getChildCount() - 1)).setChecked(
-                    datos(a).getBoolean("bordes", false)));
-        });
+        lapiz.setOnClickListener(v -> coloresDeBorde(a));
         fila[0].addView(lapiz);
         cambio(a, fila[0], "bordes", false);
+        Switch bordes = (Switch) fila[0].getChildAt(
+            fila[0].getChildCount() - 1);
+        activar(lapiz, bordes.isChecked());
+        bordes.setOnCheckedChangeListener((v, si) -> {
+            datos(a).edit().putBoolean("bordes", si).apply();
+            activar(lapiz, si);
+        });
 
         renglon(a, lista, "Símbolos", letra, fila);
         cambio(a, fila[0], "largos", true);
