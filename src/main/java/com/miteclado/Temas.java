@@ -42,6 +42,12 @@ public class Temas {
     static void retocar(Context c, TextView t, GradientDrawable forma) {
         SharedPreferences d = datos(c);
         float dp = c.getResources().getDisplayMetrics().density;
+        if (d.contains("colorTecla")) {
+            int elegido = d.getInt("colorTecla", 0) & 0x00FFFFFF;
+            forma.setColor(elegido | 0xCC000000);
+            t.setTextColor(android.graphics.Color.luminance(
+                elegido | 0xFF000000) > 0.4f ? 0xFF000000 : 0xFFFFFFFF);
+        }
         if (d.contains("opacidad") && forma.getColor() != null) {
             int color = forma.getColor().getDefaultColor();
             if ((color >>> 24) != 0) {
@@ -115,7 +121,8 @@ public class Temas {
     }
     private static java.util.Map<String, ?> anterior;
     private static final String[] DEL_EDITOR = {"color", "forma", "base",
-        "bordes", "colorBorde", "opacidad", "opacidadImagen", "alto",
+        "bordes", "colorBorde", "colorTecla", "opacidad", "opacidadImagen",
+        "alto",
         "largos", "imagen", "tema"};
 
     // deja el editor como nuevo y recuerda lo que había
@@ -323,6 +330,7 @@ public class Temas {
                     .putBoolean("imagen", false)
                     .remove("opacidad")
                     .remove("opacidadImagen")
+                    .remove("colorTecla")
                     .apply();
                 marcar(a, carta, id, letra);
             });
@@ -380,7 +388,8 @@ public class Temas {
             for (int k = 0; k < 7 - f; k++) {
                 View tecla = new View(a);
                 GradientDrawable g = new GradientDrawable();
-                g.setColor(rellenos[color]);
+                g.setColor(color >= 0 && color < rellenos.length
+                    ? rellenos[color] : color);
                 g.setCornerRadius(px(a, 3));
                 tecla.setBackground(g);
                 LinearLayout.LayoutParams p =
@@ -440,8 +449,8 @@ public class Temas {
             t.put("id", id);
             t.put("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
-                    "bordes", "colorBorde", "opacidad", "opacidadImagen",
-                    "alto", "largos"}) {
+                    "bordes", "colorBorde", "colorTecla", "opacidad",
+                    "opacidadImagen", "alto", "largos"}) {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
@@ -468,7 +477,7 @@ public class Temas {
             SharedPreferences.Editor e = datos(a).edit();
             e.putString("tema", id).putBoolean("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
-                    "colorBorde", "opacidad", "opacidadImagen", "alto"}) {
+                    "colorBorde", "colorTecla", "opacidad", "opacidadImagen", "alto"}) {
                 if (t.has(k)) e.putInt(k, t.getInt(k));
                 else e.remove(k);
             }
@@ -492,7 +501,7 @@ public class Temas {
             File foto = t.optBoolean("imagen")
                 ? new File(a.getFilesDir(), id) : null;
             View carta = carta(a, "Mi tema " + (i + 1),
-                t.optInt("base", 0xFF202124), t.optInt("color", 0), foto,
+                t.optInt("base", 0xFF202124), t.optInt("colorTecla", t.optInt("color", 0)), foto,
                 id.equals(datos(a).getString("tema", "")), letra);
             int n = i;
             carta.setOnClickListener(v -> {
@@ -577,7 +586,9 @@ public class Temas {
         return new AlertDialog.Builder(a)
             .setTitle("Más opciones")
             .setItems(nombres, (d, i) -> {
-                if (i < 3) {
+                if (i == 0) {
+                    coloresDeTecla(a);
+                } else if (i < 3) {
                     temporal.getChildAt(i).performClick();
                 } else if (i == 3) {
                     elegir(a, "Color de fondo",
@@ -590,6 +601,32 @@ public class Temas {
                 }
             })
             .create();
+    }
+
+    private static void coloresDeTecla(Activity a) {
+        Selector.abrir(a, "Color de teclas",
+            new String[] {"Oscuro", "Sin fondo", "Cristal", "Neón rojo",
+                "Neón azul", "Blanco"},
+            i -> datos(a).edit().remove("colorTecla")
+                .putInt("color", i).apply(),
+            datos(a).getInt("colorTecla", 0xFFE53935),
+            c -> datos(a).edit().putInt("colorTecla", c).apply())
+            .show();
+    }
+
+    private static AlertDialog coloresDeBorde(Activity a) {
+        int[] listos = {0xFFFFFFFF, 0xFFFF1744, 0xFF00B0FF, 0xFF00E676,
+            0xFFD500F9, 0xFFFFEA00};
+        AlertDialog dialogo = Selector.abrir(a, "Color del borde",
+            new String[] {"Blanco", "Rojo", "Azul", "Verde", "Morado",
+                "Amarillo"},
+            i -> datos(a).edit().putInt("colorBorde", listos[i])
+                .putBoolean("bordes", true).apply(),
+            datos(a).getInt("colorBorde", 0xFFFF1744),
+            c -> datos(a).edit().putInt("colorBorde", c)
+                .putBoolean("bordes", true).apply());
+        dialogo.show();
+        return dialogo;
     }
 
     static void verde(SeekBar barra) {
@@ -665,11 +702,13 @@ public class Temas {
         TextView lapiz = texto(a, "", 17, letra);
         lapiz.setCompoundDrawables(
             dibujo(a, R.drawable.ic_lapiz, letra, 26), null, null, null);
-        lapiz.setOnClickListener(v -> elegir(a, "Color del borde",
-            new String[] {"Blanco", "Rojo", "Azul", "Verde", "Morado",
-                "Amarillo"},
-            new int[] {0xFFFFFFFF, 0xFFFF1744, 0xFF00B0FF, 0xFF00E676,
-                0xFFD500F9, 0xFFFFEA00}, "colorBorde"));
+        lapiz.setOnClickListener(v -> {
+            LinearLayout f = (LinearLayout) v.getParent();
+            // el interruptor refleja que los bordes quedaron activos
+            coloresDeBorde(a).setOnDismissListener(x ->
+                ((Switch) f.getChildAt(f.getChildCount() - 1)).setChecked(
+                    datos(a).getBoolean("bordes", false)));
+        });
         fila[0].addView(lapiz);
         cambio(a, fila[0], "bordes", false);
 
