@@ -231,15 +231,40 @@ public class TecladoService extends InputMethodService {
         return i < 0 ? null : ATAJOS.substring(i, i + 1);
     }
 
+    // el globo usa el color del borde o de la tecla; si es negro, blanco
+    private int colorGlobo() {
+        SharedPreferences d = getSharedPreferences("diseno", 0);
+        int color;
+        if (d.getBoolean("bordes", false)) {
+            color = d.getInt("colorBorde", 0xFFFFFFFF);
+        } else if (d.contains("colorTecla")) {
+            color = d.getInt("colorTecla", 0);
+        } else if (d.getInt("color", 0) == 3) {
+            color = 0xFFFF1744;
+        } else if (d.getInt("color", 0) == 4) {
+            color = 0xFF00B0FF;
+        } else {
+            color = 0xFF000000;
+        }
+        color |= 0xFF000000;
+        return android.graphics.Color.luminance(color) < 0.02f
+            ? 0xFFF1F3F6 : color;
+    }
+
+    private int sobre(int color) {
+        return android.graphics.Color.luminance(color) > 0.35f
+            ? 0xFF1E222B : 0xFFFFFFFF;
+    }
+
     private TextView burbuja(String texto) {
         TextView b = new TextView(this);
         b.setText(texto);
         b.setTextSize(28);
-        b.setTextColor(0xFF1E222B);
+        b.setTextColor(sobre(colorGlobo()));
         b.setGravity(Gravity.CENTER_HORIZONTAL);
         b.setPadding(0, dp(8), 0, 0);
         GradientDrawable forma = new GradientDrawable();
-        forma.setColor(0xFFF1F3F6);
+        forma.setColor(colorGlobo());
         forma.setCornerRadius(dp(8));
         b.setBackground(forma);
         return b;
@@ -341,11 +366,12 @@ public class TecladoService extends InputMethodService {
 
             private void marcar(int n) {
                 elegida = n;
+                int base = colorGlobo();
                 for (int i = 0; i < opciones.length; i++) {
                     opciones[i].getBackground().setTint(
-                        i == n ? 0xFF262A33 : 0xFFF1F3F6);
+                        i == n ? sobre(base) : base);
                     opciones[i].setTextColor(
-                        i == n ? 0xFFFFFFFF : 0xFF1E222B);
+                        i == n ? base : sobre(base));
                 }
             }
 
