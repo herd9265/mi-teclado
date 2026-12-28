@@ -637,13 +637,61 @@ public class Temas {
         "Negrita", "Condensada", "Serif", "Máquina", "Cursiva", "Informal"};
 
     static android.graphics.Typeface fuente(Context c) {
+        return fuenteDe(datos(c).getInt("fuente", 0));
+    }
+
+    private static android.graphics.Typeface fuenteDe(int i) {
         String[] familias = {"sans-serif", "sans-serif-light", "sans-serif",
             "sans-serif-condensed", "serif", "monospace", "cursive",
             "casual"};
-        int i = datos(c).getInt("fuente", 0);
         return android.graphics.Typeface.create(familias[i], i == 2
             ? android.graphics.Typeface.BOLD
             : android.graphics.Typeface.NORMAL);
+    }
+
+    private static TextView etiquetaTamano;
+
+    // cada fuente se muestra escrita con su propio estilo
+    private static void elegirFuente(Activity a) {
+        android.widget.ArrayAdapter<String> lista =
+            new android.widget.ArrayAdapter<String>(a,
+                    android.R.layout.simple_list_item_1, FUENTES) {
+                @Override
+                public View getView(int i, View vieja,
+                        android.view.ViewGroup padre) {
+                    TextView t = (TextView) super.getView(i, vieja, padre);
+                    t.setTypeface(fuenteDe(i));
+                    t.setTextSize(20);
+                    return t;
+                }
+            };
+        new AlertDialog.Builder(a)
+            .setTitle("Fuente del texto")
+            .setAdapter(lista, (d, i) ->
+                datos(a).edit().putInt("fuente", i).apply())
+            .show();
+    }
+
+    private static void elegirTamanoTexto(Activity a) {
+        int[] valores = {80, 100, 118, 135};
+        new AlertDialog.Builder(a)
+            .setTitle("Tamaño del texto")
+            .setItems(new String[] {"Pequeño", "Normal", "Grande",
+                    "Muy grande"}, (d, i) -> {
+                SharedPreferences.Editor e =
+                    datos(a).edit().putInt("textoTam", valores[i]);
+                // texto muy grande necesita un teclado grande
+                if (valores[i] >= 135 && datos(a).getInt("alto", 1) < 2) {
+                    e.putInt("alto", 2);
+                    if (etiquetaTamano != null) {
+                        etiquetaTamano.setText("Tamaño:  Grande");
+                    }
+                    Toast.makeText(a, "El teclado pasó a tamaño Grande",
+                        Toast.LENGTH_SHORT).show();
+                }
+                e.apply();
+            })
+            .show();
     }
 
     static float escalaTexto(Context c) {
@@ -657,13 +705,9 @@ public class Temas {
             .setTitle("Texto")
             .setItems(nombres, (d, i) -> {
                 if (i == 0) {
-                    elegir(a, "Tamaño del texto",
-                        new String[] {"Pequeño", "Normal", "Grande",
-                            "Muy grande"},
-                        new int[] {80, 100, 118, 135}, "textoTam");
+                    elegirTamanoTexto(a);
                 } else if (i == 1) {
-                    elegir(a, "Fuente del texto", FUENTES,
-                        new int[] {0, 1, 2, 3, 4, 5, 6, 7}, "fuente");
+                    elegirFuente(a);
                 } else {
                     coloresDeTexto(a);
                 }
@@ -822,14 +866,20 @@ public class Temas {
             + tamanos[datos(a).getInt("alto", 1)], letra, fila);
         TextView abrirTamano = flecha(a, letra);
         fila[0].addView(abrirTamano);
-        fila[0].setOnClickListener(v -> abrir(a, abrirTamano,
-            new AlertDialog.Builder(a)
-            .setTitle("Tamaño")
-            .setItems(tamanos, (d, i) -> {
-                datos(a).edit().putInt("alto", i).apply();
-                tamano.setText("Tamaño:  " + tamanos[i]);
-            })
-            .create()));
+        etiquetaTamano = tamano;
+        fila[0].setOnClickListener(v -> {
+            // con texto muy grande solo caben los tamaños grandes
+            int desde = datos(a).getInt("textoTam", 100) >= 135 ? 2 : 0;
+            String[] visibles = java.util.Arrays.copyOfRange(
+                tamanos, desde, tamanos.length);
+            abrir(a, abrirTamano, new AlertDialog.Builder(a)
+                .setTitle("Tamaño")
+                .setItems(visibles, (d, i) -> {
+                    datos(a).edit().putInt("alto", i + desde).apply();
+                    tamano.setText("Tamaño:  " + visibles[i]);
+                })
+                .create());
+        });
 
         renglon(a, lista, "Más opciones", letra, fila);
         TextView abrirMas = flecha(a, letra);

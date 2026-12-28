@@ -210,7 +210,10 @@ public class TecladoService extends InputMethodService {
     }
 
     private void pintar() {
-        int alto = dp(Diseno.alto(this) + (opcion("grande", false) ? 40 : 0));
+        // con texto muy grande el teclado nunca baja de "Grande"
+        int base = Math.max(Diseno.alto(this),
+            Temas.escalaTexto(this) >= 1.3f ? 300 : 0);
+        int alto = dp(base + (opcion("grande", false) ? 40 : 0));
         altoFila = alto / filas().length;
         fondo.getLayoutParams().height = alto;
         teclas.getLayoutParams().height = alto;
@@ -312,7 +315,7 @@ public class TecladoService extends InputMethodService {
         float deseado = escala * (k.codePointCount(0, k.length()) > 1 ? 14
             : opcion("grande", false) ? 27 : 22);
         deseado *= Temas.escalaTexto(this);
-        float cabe = (altoFila - dp(8)) / (atajo == null ? 1.3f : 1.85f);
+        float cabe = (altoFila - dp(8)) / (atajo == null ? 1.45f : 2f);
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
             Math.min(deseado, cabe));
         t.setGravity(Gravity.CENTER);
