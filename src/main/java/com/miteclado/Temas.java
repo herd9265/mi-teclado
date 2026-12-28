@@ -252,10 +252,17 @@ public class Temas {
             inicio.addView(iniciar, px(a, 140), px(a, 44));
         }
         if (pestana == 0) {
-            listos(a, cuadricula(a, lista), letra, repintar);
+            listos(a, cuadricula(a, lista), letra, repintar, true);
         } else if (pestana == 1) {
             seccion(a, lista, "Descargados", letra);
-            listos(a, cuadricula(a, lista), letra, repintar);
+            if (descargados(a).isEmpty()) {
+                lista.addView(texto(a, "Aún no has descargado temas. Ve a "
+                    + "Todos y toca uno.", 14, letra));
+            } else {
+                LinearLayout bajados = cuadricula(a, lista);
+                listos(a, bajados, letra, repintar, false);
+                completar(a, bajados);
+            }
             seccion(a, lista, "Creados", letra);
             if (guardados(a).length() == 0) {
                 lista.addView(texto(a, "Aún no has creado temas. Ve a "
@@ -362,11 +369,56 @@ public class Temas {
         fila.addView(carta, p);
     }
 
+    private static java.util.List<String> descargados(Context c) {
+        String s = c.getSharedPreferences("temas", 0)
+            .getString("descargados", "");
+        return new java.util.ArrayList<>(s.isEmpty()
+            ? java.util.Collections.<String>emptyList()
+            : java.util.Arrays.asList(s.split(",")));
+    }
+
+    private static void guardarDescargados(Context c,
+            java.util.List<String> nombres) {
+        c.getSharedPreferences("temas", 0).edit()
+            .putString("descargados", String.join(",", nombres)).apply();
+    }
+
+    // en Todos la tarjeta muestra descargar, o listo si ya se bajó
+    private static void tienda(Activity a, View carta, String id) {
+        View icono = carta.findViewWithTag("radio");
+        icono.getLayoutParams().width = px(a, 30);
+        icono.getLayoutParams().height = px(a, 30);
+        boolean bajado = descargados(a).contains(id);
+        icono.setBackground(bajado
+            ? dibujo(a, R.drawable.ic_listo, 0xFF00B57A, 30)
+            : new Iconos(6, 0xFF00B57A, px(a, 30)));
+        carta.setOnClickListener(v -> {
+            java.util.List<String> nombres = descargados(a);
+            if (nombres.contains(id)) {
+                Toast.makeText(a, "Ya está en Tuyos",
+                    Toast.LENGTH_SHORT).show();
+                return;
+            }
+            nombres.add(id);
+            guardarDescargados(a, nombres);
+            icono.setBackground(
+                dibujo(a, R.drawable.ic_listo, 0xFF00B57A, 30));
+            icono.setTranslationY(-px(a, 14));
+            icono.setAlpha(0f);
+            icono.animate().translationY(0).alpha(1f).setDuration(350)
+                .setInterpolator(
+                    new android.view.animation.OvershootInterpolator(2));
+            Toast.makeText(a, id + " descargado en Tuyos",
+                Toast.LENGTH_SHORT).show();
+        });
+    }
+
     private static void listos(Activity a, LinearLayout lista, int letra,
-            Runnable repintar) {
+            Runnable repintar, boolean enTienda) {
         for (int i = 0; i < LISTOS.length; i++) {
             Object[] t = LISTOS[i];
             String id = (String) t[0];
+            if (!enTienda && !descargados(a).contains(id)) continue;
             View carta = carta(a, id, (int) t[3], (int) t[1], null,
                 id.equals(datos(a).getString("tema", "")), letra);
             carta.setOnClickListener(v -> {
@@ -387,7 +439,24 @@ public class Temas {
                     .apply();
                 marcar(a, carta, id, letra);
             });
-            registrar(id, carta);
+            if (enTienda) {
+                tienda(a, carta, id);
+            } else {
+                registrar(id, carta);
+                carta.setOnLongClickListener(v -> {
+                    new AlertDialog.Builder(a)
+                        .setTitle("¿Quitar " + id + " de Tuyos?")
+                        .setPositiveButton("Quitar", (d, w) -> {
+                            java.util.List<String> nombres = descargados(a);
+                            nombres.remove(id);
+                            guardarDescargados(a, nombres);
+                            repintar.run();
+                        })
+                        .setNegativeButton("Cancelar", null)
+                        .show();
+                    return true;
+                });
+            }
             poner(a, lista, carta);
         }
     }

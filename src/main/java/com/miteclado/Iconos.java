@@ -75,6 +75,14 @@ public class Iconos extends Drawable {
                 c.drawLine(9, lados, 12, punta, p);
                 c.drawLine(12, punta, 15, lados, p);
             }
+        } else if (tipo == 6) {
+            // descargar: flecha hacia abajo sobre una bandeja
+            c.drawLine(12, 3, 12, 15, p);
+            c.drawLine(7, 10, 12, 15, p);
+            c.drawLine(17, 10, 12, 15, p);
+            c.drawLine(4, 17, 4, 21, p);
+            c.drawLine(4, 21, 20, 21, p);
+            c.drawLine(20, 21, 20, 17, p);
         } else {
             Path bocina = new Path();
             bocina.moveTo(3, 9);
