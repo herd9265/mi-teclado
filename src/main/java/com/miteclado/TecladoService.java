@@ -62,7 +62,8 @@ public class TecladoService extends InputMethodService {
                 return;
             }
             boolean soloColor = "colorBorde".equals(clave)
-                || "colorTecla".equals(clave) && datos.contains(clave);
+                || ("colorTecla".equals(clave)
+                    || "colorTexto".equals(clave)) && datos.contains(clave);
             if ("opacidad".equals(clave) || soloColor) {
                 repasarTeclas();
                 return;
@@ -161,6 +162,10 @@ public class TecladoService extends InputMethodService {
                     ((InsetDrawable) t.getBackground()).getDrawable();
                 Diseno.aplicar(this, t, forma);
                 Temas.retocar(this, t, forma);
+                // los iconos siguen el color del texto
+                if (t.getForeground() != null) {
+                    t.getForeground().setTint(t.getCurrentTextColor());
+                }
             }
         }
     }
@@ -263,6 +268,7 @@ public class TecladoService extends InputMethodService {
         TextView b = new TextView(this);
         b.setText(texto);
         b.setTextSize(28);
+        b.setTypeface(Temas.fuente(this));
         b.setTextColor(sobre(colorGlobo()));
         b.setGravity(Gravity.CENTER_HORIZONTAL);
         b.setPadding(0, dp(8), 0, 0);
@@ -300,10 +306,12 @@ public class TecladoService extends InputMethodService {
             t.setText(s);
         }
         t.setIncludeFontPadding(false);
+        t.setTypeface(Temas.fuente(this));
         t.setTextColor(0xFFFFFFFF);
         float escala = getResources().getDisplayMetrics().scaledDensity;
         float deseado = escala * (k.codePointCount(0, k.length()) > 1 ? 14
             : opcion("grande", false) ? 27 : 22);
+        deseado *= Temas.escalaTexto(this);
         float cabe = (altoFila - dp(8)) / (atajo == null ? 1.3f : 1.85f);
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
             Math.min(deseado, cabe));

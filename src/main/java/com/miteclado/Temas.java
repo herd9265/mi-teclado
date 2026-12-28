@@ -60,6 +60,9 @@ public class Temas {
                 ? Math.round(2 * dp) : 0;
             forma.setStroke(ancho, d.getInt("colorBorde", 0xFFFFFFFF));
         }
+        if (d.contains("colorTexto")) {
+            t.setTextColor(d.getInt("colorTexto", 0xFFFFFFFF));
+        }
     }
 
     private static int px(Context c, int v) {
@@ -126,7 +129,7 @@ public class Temas {
     private static final String[] DEL_EDITOR = {"color", "forma", "base",
         "bordes", "colorBorde", "colorTecla", "opacidad", "opacidadImagen",
         "alto",
-        "largos", "imagen", "tema"};
+        "largos", "imagen", "tema", "textoTam", "fuente", "colorTexto"};
 
     // deja el editor como nuevo y recuerda lo que había
     private static void empezar(Activity a) {
@@ -353,6 +356,8 @@ public class Temas {
                     .remove("opacidad")
                     .remove("opacidadImagen")
                     .remove("colorTecla")
+                    .remove("textoTam").remove("fuente")
+                    .remove("colorTexto")
                     .apply();
                 marcar(a, carta, id, letra);
             });
@@ -472,7 +477,8 @@ public class Temas {
             t.put("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
                     "bordes", "colorBorde", "colorTecla", "opacidad",
-                    "opacidadImagen", "alto", "largos"}) {
+                    "opacidadImagen", "alto", "largos", "textoTam", "fuente",
+                    "colorTexto"}) {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
@@ -500,7 +506,8 @@ public class Temas {
             SharedPreferences.Editor e = datos(a).edit();
             e.putString("tema", id).putBoolean("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
-                    "colorBorde", "colorTecla", "opacidad", "opacidadImagen", "alto"}) {
+                    "colorBorde", "colorTecla", "opacidad", "opacidadImagen", "alto",
+                    "textoTam", "fuente", "colorTexto"}) {
                 if (t.has(k)) e.putInt(k, t.getInt(k));
                 else e.remove(k);
             }
@@ -626,6 +633,60 @@ public class Temas {
             .create();
     }
 
+    private static final String[] FUENTES = {"Normal", "Delgada",
+        "Negrita", "Condensada", "Serif", "Máquina", "Cursiva", "Informal"};
+
+    static android.graphics.Typeface fuente(Context c) {
+        String[] familias = {"sans-serif", "sans-serif-light", "sans-serif",
+            "sans-serif-condensed", "serif", "monospace", "cursive",
+            "casual"};
+        int i = datos(c).getInt("fuente", 0);
+        return android.graphics.Typeface.create(familias[i], i == 2
+            ? android.graphics.Typeface.BOLD
+            : android.graphics.Typeface.NORMAL);
+    }
+
+    static float escalaTexto(Context c) {
+        return datos(c).getInt("textoTam", 100) / 100f;
+    }
+
+    private static AlertDialog opcionesTexto(Activity a) {
+        String[] nombres = {"Tamaño del texto", "Fuente del texto",
+            "Color del texto"};
+        return new AlertDialog.Builder(a)
+            .setTitle("Texto")
+            .setItems(nombres, (d, i) -> {
+                if (i == 0) {
+                    elegir(a, "Tamaño del texto",
+                        new String[] {"Pequeño", "Normal", "Grande",
+                            "Muy grande"},
+                        new int[] {80, 100, 118, 135}, "textoTam");
+                } else if (i == 1) {
+                    elegir(a, "Fuente del texto", FUENTES,
+                        new int[] {0, 1, 2, 3, 4, 5, 6, 7}, "fuente");
+                } else {
+                    coloresDeTexto(a);
+                }
+            })
+            .create();
+    }
+
+    private static void coloresDeTexto(Activity a) {
+        int[] listos = {0xFFFFFFFF, 0xFF000000, 0xFFFF1744, 0xFF00E676,
+            0xFFFFEA00};
+        Selector.abrir(a, "Color del texto",
+            new String[] {"Automático", "Blanco", "Negro", "Rojo",
+                "Verde", "Amarillo"},
+            i -> {
+                if (i == 0) datos(a).edit().remove("colorTexto").apply();
+                else datos(a).edit()
+                    .putInt("colorTexto", listos[i - 1]).apply();
+            },
+            datos(a).getInt("colorTexto", 0xFFFFFFFF),
+            c -> datos(a).edit().putInt("colorTexto", c).apply())
+            .show();
+    }
+
     private static void activar(View v, boolean si) {
         v.setEnabled(si);
         v.animate().alpha(si ? 1f : 0.3f).setDuration(200);
@@ -741,15 +802,27 @@ public class Temas {
             activar(lapiz, si);
         });
 
+        LinearLayout filaBordes = (LinearLayout) bordes.getParent();
+        filaBordes.setOnClickListener(v -> bordes.toggle());
+
         renglon(a, lista, "Símbolos", letra, fila);
         cambio(a, fila[0], "largos", true);
+        Switch simbolos = (Switch) fila[0].getChildAt(
+            fila[0].getChildCount() - 1);
+        fila[0].setOnClickListener(v -> simbolos.toggle());
+
+        renglon(a, lista, "Texto", letra, fila);
+        TextView abrirTexto = flecha(a, letra);
+        fila[0].addView(abrirTexto);
+        fila[0].setOnClickListener(v ->
+            abrir(a, abrirTexto, opcionesTexto(a)));
 
         String[] tamanos = {"Pequeño", "Normal", "Grande", "Muy grande"};
         TextView tamano = renglon(a, lista, "Tamaño:  "
             + tamanos[datos(a).getInt("alto", 1)], letra, fila);
         TextView abrirTamano = flecha(a, letra);
         fila[0].addView(abrirTamano);
-        abrirTamano.setOnClickListener(v -> abrir(a, abrirTamano,
+        fila[0].setOnClickListener(v -> abrir(a, abrirTamano,
             new AlertDialog.Builder(a)
             .setTitle("Tamaño")
             .setItems(tamanos, (d, i) -> {
@@ -761,7 +834,7 @@ public class Temas {
         renglon(a, lista, "Más opciones", letra, fila);
         TextView abrirMas = flecha(a, letra);
         fila[0].addView(abrirMas);
-        abrirMas.setOnClickListener(v ->
+        fila[0].setOnClickListener(v ->
             abrir(a, abrirMas, masOpciones(a)));
 
         medidor(a, lista, "Teclas:", "opacidad", 80, letra);
