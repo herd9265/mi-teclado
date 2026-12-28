@@ -8,6 +8,11 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.widget.EditText;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -34,16 +39,40 @@ public class Selector {
 
         LinearLayout derecha = new LinearLayout(a);
         derecha.setOrientation(LinearLayout.VERTICAL);
-        TextView codigo = new TextView(a);
+        EditText codigo = new EditText(a);
         codigo.setGravity(Gravity.CENTER);
-        codigo.setPadding(0, m / 2, 0, m / 2);
+        codigo.setSingleLine(true);
+        codigo.setHint("#RRGGBB");
+        codigo.setFilters(new InputFilter[] {new InputFilter.LengthFilter(7)});
+        codigo.setInputType(InputType.TYPE_CLASS_TEXT
+            | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        boolean[] desdePaleta = {false};
         Paleta paleta = new Paleta(a, inicial, color -> {
+            desdePaleta[0] = true;
             mostrar(codigo, color);
+            desdePaleta[0] = false;
             libre.accept(color);
         });
         mostrar(codigo, inicial);
-        derecha.addView(paleta, Math.round(180 * dp), Math.round(200 * dp));
-        derecha.addView(codigo, -1, -2);
+        codigo.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int i, int j,
+                    int k) { }
+            public void onTextChanged(CharSequence s, int i, int j, int k) { }
+            public void afterTextChanged(Editable e) {
+                if (desdePaleta[0]) return;
+                String hex = e.toString().trim().replace("#", "");
+                if (!hex.matches("[0-9a-fA-F]{6}")) return;
+                int color = 0xFF000000 | Integer.parseInt(hex, 16);
+                paleta.poner(color);
+                pintarCampo(codigo, color);
+                libre.accept(color);
+            }
+        });
+        derecha.addView(paleta, Math.round(180 * dp), Math.round(160 * dp));
+        derecha.addView(codigo, Math.round(180 * dp), -2);
+        // que el teclado solo se abra al tocar el campo
+        todo.setFocusableInTouchMode(true);
         todo.addView(derecha);
 
         AlertDialog dialogo = new AlertDialog.Builder(a)
@@ -66,11 +95,16 @@ public class Selector {
         return dialogo;
     }
 
-    private static void mostrar(TextView t, int color) {
+    private static void mostrar(EditText t, int color) {
         t.setText(String.format("#%06X", color & 0xFFFFFF));
+        pintarCampo(t, color);
+    }
+
+    private static void pintarCampo(EditText t, int color) {
         t.setBackgroundColor(color | 0xFF000000);
-        t.setTextColor(Color.luminance(color) > 0.4f
-            ? 0xFF000000 : 0xFFFFFFFF);
+        int letra = Color.luminance(color) > 0.4f ? 0xFF000000 : 0xFFFFFFFF;
+        t.setTextColor(letra);
+        t.setHintTextColor(letra);
     }
 
     static class Paleta extends View {
@@ -79,6 +113,23 @@ public class Selector {
         private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final IntConsumer alCambiar;
         private boolean enTono;
+        private Shader blancoAColor, aNegro, arcoiris;
+        private float tonoDibujado = -1;
+        private int anchoDibujado, altoDibujado;
+        private boolean pendiente;
+
+        // avisa como mucho cada 40 ms para que el círculo no se trabe
+        private final Runnable avisar = new Runnable() {
+            public void run() {
+                pendiente = false;
+                alCambiar.accept(Color.HSVToColor(hsv));
+            }
+        };
+
+        void poner(int color) {
+            Color.colorToHSV(color, hsv);
+            invalidate();
+        }
 
         Paleta(Context c, int inicial, IntConsumer alCambiar) {
             super(c);
@@ -94,22 +145,34 @@ public class Selector {
         protected void onDraw(Canvas c) {
             float ancho = cuadro();
             float alto = getHeight();
-            int puro = Color.HSVToColor(new float[] {hsv[0], 1, 1});
-            pincel.setStyle(Paint.Style.FILL);
-            pincel.setShader(new LinearGradient(0, 0, ancho, 0,
-                Color.WHITE, puro, Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, ancho, alto, pincel);
-            pincel.setShader(new LinearGradient(0, 0, 0, alto,
-                0x00000000, Color.BLACK, Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, ancho, alto, pincel);
-
             float x = getWidth() * 0.88f;
-            int[] tonos = new int[7];
-            for (int i = 0; i < 7; i++) {
-                tonos[i] = Color.HSVToColor(new float[] {i * 60 % 360, 1, 1});
+            boolean otroTamano = anchoDibujado != getWidth()
+                || altoDibujado != getHeight();
+            if (otroTamano) {
+                anchoDibujado = getWidth();
+                altoDibujado = getHeight();
+                aNegro = new LinearGradient(0, 0, 0, alto,
+                    0x00000000, Color.BLACK, Shader.TileMode.CLAMP);
+                int[] tonos = new int[7];
+                for (int i = 0; i < 7; i++) {
+                    tonos[i] =
+                        Color.HSVToColor(new float[] {i * 60 % 360, 1, 1});
+                }
+                arcoiris = new LinearGradient(0, 0, 0, alto,
+                    tonos, null, Shader.TileMode.CLAMP);
             }
-            pincel.setShader(new LinearGradient(0, 0, 0, alto,
-                tonos, null, Shader.TileMode.CLAMP));
+            if (otroTamano || tonoDibujado != hsv[0]) {
+                tonoDibujado = hsv[0];
+                blancoAColor = new LinearGradient(0, 0, ancho, 0, Color.WHITE,
+                    Color.HSVToColor(new float[] {hsv[0], 1, 1}),
+                    Shader.TileMode.CLAMP);
+            }
+            pincel.setStyle(Paint.Style.FILL);
+            pincel.setShader(blancoAColor);
+            c.drawRect(0, 0, ancho, alto, pincel);
+            pincel.setShader(aNegro);
+            c.drawRect(0, 0, ancho, alto, pincel);
+            pincel.setShader(arcoiris);
             c.drawRect(x, 0, getWidth(), alto, pincel);
 
             pincel.setShader(null);
@@ -139,7 +202,13 @@ public class Selector {
                 hsv[2] = 1 - y;
             }
             invalidate();
-            alCambiar.accept(Color.HSVToColor(hsv));
+            if (e.getAction() == MotionEvent.ACTION_UP) {
+                removeCallbacks(avisar);
+                avisar.run();
+            } else if (!pendiente) {
+                pendiente = true;
+                postDelayed(avisar, 40);
+            }
             return true;
         }
     }

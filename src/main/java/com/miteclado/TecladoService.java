@@ -60,7 +60,9 @@ public class TecladoService extends InputMethodService {
                 fondo.setImageAlpha(datos.getInt(clave, 100) * 255 / 100);
                 return;
             }
-            if ("opacidad".equals(clave)) {
+            boolean soloColor = "colorBorde".equals(clave)
+                || "colorTecla".equals(clave) && datos.contains(clave);
+            if ("opacidad".equals(clave) || soloColor) {
                 repasarTeclas();
                 return;
             }
