@@ -264,8 +264,10 @@ public class TecladoService extends InputMethodService {
         b.setGravity(Gravity.CENTER_HORIZONTAL);
         b.setPadding(0, dp(8), 0, 0);
         GradientDrawable forma = new GradientDrawable();
+        // misma forma que las teclas: la define Diseno.aplicar
+        Diseno.aplicar(this, new TextView(this), forma);
+        forma.setStroke(0, 0);
         forma.setColor(colorGlobo());
-        forma.setCornerRadius(dp(8));
         b.setBackground(forma);
         return b;
     }
