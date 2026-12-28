@@ -15,10 +15,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: firma-mi-teclado
+      # firma fija: permite instalar encima sin desinstalar
+      - name: Preparar la firma
+        env:
+          FIRMA: ${{ secrets.FIRMA }}
+        run: |
+          test -n "$FIRMA" || { echo "Falta el secreto FIRMA"; exit 1; }
+          mkdir -p ~/.android
+          echo "$FIRMA" | tr -d ' \r\n' | base64 -d > ~/.android/debug.keystore
       - run: |
           mkdir -p src/main/assets
           for i in es en pt_br fr it de nl ca sv no da fi pl cs ro hu tr id; do
