@@ -50,6 +50,8 @@ public class Ajustes extends Activity {
         barra = oscuro ? 0xFF222222 : 0xFFEEEEEE;
         gris = oscuro ? 0xFFBBBBBB : 0xFF666666;
         if (estado != null) pagina = estado.getInt("pagina");
+        else Temas.nuevo = false;
+        Temas.recuperar(this);
         mostrar(pagina);
     }
 
@@ -88,6 +90,11 @@ public class Ajustes extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        // salir sin guardar descarta lo que se estaba editando
+        if (Temas.nuevo && !eligiendoImagen && !isChangingConfigurations()) {
+            Temas.nuevo = false;
+            Temas.cancelar(this);
+        }
         if (!enAjustes) {
             pidioActivar = false;
             pidioElegir = false;

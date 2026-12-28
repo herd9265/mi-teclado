@@ -123,7 +123,6 @@ public class Temas {
             .setInterpolator(
                 new android.view.animation.DecelerateInterpolator());
     }
-    private static java.util.Map<String, ?> anterior;
     private static final String[] DEL_EDITOR = {"color", "forma", "base",
         "bordes", "colorBorde", "colorTecla", "opacidad", "opacidadImagen",
         "alto",
@@ -131,7 +130,16 @@ public class Temas {
 
     // deja el editor como nuevo y recuerda lo que había
     private static void empezar(Activity a) {
-        anterior = new java.util.HashMap<>(datos(a).getAll());
+        // la copia se guarda en disco: sobrevive a un cierre forzado
+        SharedPreferences.Editor previo = previo(a).edit().clear();
+        java.util.Map<String, ?> actual = datos(a).getAll();
+        for (String k : DEL_EDITOR) {
+            Object v = actual.get(k);
+            if (v instanceof Integer) previo.putInt(k, (Integer) v);
+            else if (v instanceof Boolean) previo.putBoolean(k, (Boolean) v);
+            else if (v instanceof String) previo.putString(k, (String) v);
+        }
+        previo.putBoolean("activo", true).commit();
         File foto = new File(a.getFilesDir(), "fondo");
         File copia = new File(a.getFilesDir(), "fondo_anterior");
         try {
@@ -146,8 +154,9 @@ public class Temas {
     }
 
     // si se sale sin guardar, vuelve el diseño que estaba puesto
-    static void cancelar(Activity a) {
-        if (anterior == null) return;
+    static void cancelar(Context a) {
+        if (!previo(a).getBoolean("activo", false)) return;
+        java.util.Map<String, ?> anterior = previo(a).getAll();
         File copia = new File(a.getFilesDir(), "fondo_anterior");
         try {
             if (copia.exists()) {
@@ -166,7 +175,16 @@ public class Temas {
             else e.remove(k);
         }
         e.putLong("version", System.currentTimeMillis()).apply();
-        anterior = null;
+        previo(a).edit().clear().apply();
+    }
+
+    private static SharedPreferences previo(Context c) {
+        return c.getSharedPreferences("editor_previo", 0);
+    }
+
+    // si la app se cerró a la fuerza mientras se editaba, lo deshace
+    static void recuperar(Context c) {
+        if (!nuevo) cancelar(c);
     }
 
     static Drawable dibujo(Context c, int id, int color, int tamano) {
@@ -462,6 +480,7 @@ public class Temas {
             a.getSharedPreferences("temas", 0).edit()
                 .putString("lista", lista.toString()).apply();
             d.edit().putString("tema", id).apply();
+            previo(a).edit().clear().apply();
             Toast.makeText(a, "Guardado en Tuyos",
                 Toast.LENGTH_SHORT).show();
         } catch (Exception e) {

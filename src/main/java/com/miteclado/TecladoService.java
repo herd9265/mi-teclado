@@ -54,6 +54,7 @@ public class TecladoService extends InputMethodService {
     @Override
     public void onCreate() {
         super.onCreate();
+        Temas.recuperar(this);
         alCambiar = (datos, clave) -> {
             if (teclas == null) return;
             if ("opacidadImagen".equals(clave)) {
