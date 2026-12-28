@@ -251,25 +251,51 @@ public class Temas {
             });
             inicio.addView(iniciar, px(a, 140), px(a, 44));
         }
-        if (pestana == 1 && guardados(a).length() == 0) {
-            lista.addView(texto(a, "Aún no tienes temas. Ve a Crear y "
-                + "toca Iniciar.", 16, letra));
-        }
-        LinearLayout cuadricula = new LinearLayout(a);
-        cuadricula.setOrientation(LinearLayout.VERTICAL);
-        cuadricula.setPadding(px(a, 9), 0, px(a, 9), 0);
-        lista.addView(cuadricula);
-        if (pestana == 0) listos(a, cuadricula, letra, repintar);
-        else tuyos(a, cuadricula, letra, repintar);
-        int filas = cuadricula.getChildCount();
-        if (filas > 0) {
-            LinearLayout ultima =
-                (LinearLayout) cuadricula.getChildAt(filas - 1);
-            if (ultima.getChildCount() == 1) {
-                poner(a, cuadricula, new View(a));
+        if (pestana == 0) {
+            listos(a, cuadricula(a, lista), letra, repintar);
+        } else if (pestana == 1) {
+            seccion(a, lista, "Descargados", letra);
+            listos(a, cuadricula(a, lista), letra, repintar);
+            seccion(a, lista, "Creados", letra);
+            if (guardados(a).length() == 0) {
+                lista.addView(texto(a, "Aún no has creado temas. Ve a "
+                    + "Crear y toca Iniciar.", 14, letra));
+            } else {
+                LinearLayout creados = cuadricula(a, lista);
+                tuyos(a, creados, letra, repintar);
+                completar(a, creados);
             }
+        } else {
+            LinearLayout creados = cuadricula(a, lista);
+            tuyos(a, creados, letra, repintar);
+            completar(a, creados);
         }
         lista.setPadding(0, 0, 0, px(a, 90));
+    }
+
+    private static LinearLayout cuadricula(Activity a, LinearLayout lista) {
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(px(a, 9), 0, px(a, 9), 0);
+        lista.addView(c);
+        return c;
+    }
+
+    // si queda una tarjeta sola, deja libre la otra mitad
+    private static void completar(Activity a, LinearLayout cuadricula) {
+        int filas = cuadricula.getChildCount();
+        if (filas > 0 && ((LinearLayout) cuadricula.getChildAt(filas - 1))
+                .getChildCount() == 1) {
+            poner(a, cuadricula, new View(a));
+        }
+    }
+
+    private static void seccion(Activity a, LinearLayout lista,
+            String nombre, int letra) {
+        TextView t = texto(a, nombre, 17, letra);
+        t.setTypeface(android.graphics.Typeface.create(
+            "sans-serif-medium", android.graphics.Typeface.NORMAL));
+        lista.addView(t);
     }
 
     private static GradientDrawable fondo(Context c, int relleno, int borde) {
@@ -557,13 +583,24 @@ public class Temas {
         }
     }
 
+    // el menú se muestra arriba y el teclado sigue abierto
+    private static void conTeclado(AlertDialog d) {
+        android.view.Window w = d.getWindow();
+        w.addFlags(android.view.WindowManager.LayoutParams
+            .FLAG_ALT_FOCUSABLE_IM);
+        w.setGravity(Gravity.TOP);
+        w.clearFlags(android.view.WindowManager.LayoutParams
+            .FLAG_DIM_BEHIND);
+        d.show();
+    }
+
     private static void elegir(Activity a, String titulo, String[] nombres,
             int[] valores, String clave) {
-        new AlertDialog.Builder(a)
+        conTeclado(new AlertDialog.Builder(a)
             .setTitle(titulo)
             .setItems(nombres, (d, i) ->
                 datos(a).edit().putInt(clave, valores[i]).apply())
-            .show();
+            .create());
     }
 
     private static void cambio(Activity a, LinearLayout fila,
@@ -598,7 +635,7 @@ public class Temas {
         menu.setOnDismissListener(d -> flecha.setCompoundDrawables(
             dibujo(a, R.drawable.ic_abajo,
                 flecha.getCurrentTextColor(), 26), null, null, null));
-        menu.show();
+        conTeclado(menu);
     }
 
     private static TextView flecha(Activity a, int letra) {
@@ -609,8 +646,6 @@ public class Temas {
     }
 
     private static AlertDialog masOpciones(Activity a) {
-        LinearLayout temporal = new LinearLayout(a);
-        Diseno.botones(a, temporal);
         String[] nombres = {"Color de teclas", "Forma de teclas",
             "Animación al pulsar", "Color de fondo", "Quitar imagen"};
         return new AlertDialog.Builder(a)
@@ -618,8 +653,12 @@ public class Temas {
             .setItems(nombres, (d, i) -> {
                 if (i == 0) {
                     coloresDeTecla(a);
-                } else if (i < 3) {
-                    temporal.getChildAt(i).performClick();
+                } else if (i == 1) {
+                    elegir(a, "Forma de teclas", new String[] {"Redondeadas",
+                        "Cuadradas", "Píldora"}, new int[] {0, 1, 2}, "forma");
+                } else if (i == 2) {
+                    elegir(a, "Animación al pulsar", new String[] {"Globo",
+                        "Encoger", "Ambas"}, new int[] {0, 1, 2}, "anim");
                 } else if (i == 3) {
                     elegir(a, "Color de fondo",
                         new String[] {"Gris", "Negro", "Claro", "Morado",
@@ -665,16 +704,16 @@ public class Temas {
                     return t;
                 }
             };
-        new AlertDialog.Builder(a)
+        conTeclado(new AlertDialog.Builder(a)
             .setTitle("Fuente del texto")
             .setAdapter(lista, (d, i) ->
                 datos(a).edit().putInt("fuente", i).apply())
-            .show();
+            .create());
     }
 
     private static void elegirTamanoTexto(Activity a) {
         int[] valores = {80, 100, 118, 135};
-        new AlertDialog.Builder(a)
+        conTeclado(new AlertDialog.Builder(a)
             .setTitle("Tamaño del texto")
             .setItems(new String[] {"Pequeño", "Normal", "Grande",
                     "Muy grande"}, (d, i) -> {
@@ -691,7 +730,7 @@ public class Temas {
                 }
                 e.apply();
             })
-            .show();
+            .create());
     }
 
     static float escalaTexto(Context c) {

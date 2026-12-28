@@ -69,10 +69,9 @@ public class Selector {
                 libre.accept(color);
             }
         });
-        derecha.addView(paleta, Math.round(180 * dp), Math.round(160 * dp));
+        derecha.addView(paleta, Math.round(180 * dp), Math.round(150 * dp));
         derecha.addView(codigo, Math.round(180 * dp), -2);
-        // que el teclado solo se abra al tocar el campo
-        todo.setFocusableInTouchMode(true);
+        codigo.setSelectAllOnFocus(true);
         todo.addView(derecha);
 
         AlertDialog dialogo = new AlertDialog.Builder(a)
@@ -80,6 +79,22 @@ public class Selector {
             .setView(todo)
             .setPositiveButton("Listo", null)
             .create();
+        // el teclado se queda abierto y la paleta se pone arriba
+        android.view.Window w = dialogo.getWindow();
+        w.setSoftInputMode(android.view.WindowManager.LayoutParams
+            .SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            | android.view.WindowManager.LayoutParams
+                .SOFT_INPUT_ADJUST_RESIZE);
+        w.setGravity(Gravity.TOP);
+        w.clearFlags(android.view.WindowManager.LayoutParams
+            .FLAG_DIM_BEHIND);
+        dialogo.setOnShowListener(d -> {
+            codigo.requestFocus();
+            codigo.postDelayed(() -> ((android.view.inputmethod
+                .InputMethodManager) a.getSystemService(
+                    Context.INPUT_METHOD_SERVICE))
+                .showSoftInput(codigo, 0), 100);
+        });
         for (int i = 0; i < nombres.length; i++) {
             int n = i;
             TextView t = new TextView(a);
