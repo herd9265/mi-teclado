@@ -52,6 +52,10 @@ public class Ajustes extends Activity {
         if (estado != null) pagina = estado.getInt("pagina");
         else Temas.nuevo = false;
         Temas.recuperar(this);
+        Temas.edicionLibre = () -> ajustar("tema");
+        if (pagina == 6) pagina = Temas.nuevo ? 3 : 4;
+        Ajustador.datos(this)
+            .registerOnSharedPreferenceChangeListener(alAceptar);
         mostrar(pagina);
     }
 
@@ -90,6 +94,8 @@ public class Ajustes extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        Ajustador.datos(this).edit().remove("ajustando").apply();
+        if (pagina == 6) pagina = Temas.nuevo ? 3 : 4;
         // salir sin guardar descarta lo que se estaba editando
         if (Temas.nuevo && !eligiendoImagen && !isChangingConfigurations()) {
             Temas.nuevo = false;
@@ -109,7 +115,9 @@ public class Ajustes extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (pagina == 1 && Idiomas.anadiendo) {
+        if (pagina == 6) {
+            terminarAjuste();
+        } else if (pagina == 1 && Idiomas.anadiendo) {
             Idiomas.anadiendo = false;
             mostrar(1);
         } else if (pagina == 3 && Temas.nuevo) {
@@ -171,6 +179,56 @@ public class Ajustes extends Activity {
     protected void onResume() {
         super.onResume();
         eligiendoImagen = false;
+    }
+
+    // al tocar Aceptar en el teclado se vuelve a la pantalla anterior
+    private final SharedPreferences.OnSharedPreferenceChangeListener
+        alAceptar = (d, clave) -> {
+            if ("ajustando".equals(clave) && !d.contains(clave)
+                    && pagina == 6) {
+                terminarAjuste();
+            }
+        };
+
+    private int volverA = 4;
+
+    private void ajustar(String modo) {
+        volverA = "tema".equals(modo) ? 3 : 4;
+        Ajustador.datos(this).edit().putString("ajustando", modo).apply();
+        mostrar(6);
+    }
+
+    private void terminarAjuste() {
+        pagina = volverA;
+        Ajustador.datos(this).edit().remove("ajustando").apply();
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(
+                getWindow().getDecorView().getWindowToken(), 0);
+        mostrar(volverA);
+    }
+
+    private void elegirTamano() {
+        String[] nombres = {"Edición libre", "Pequeño", "Normal", "Grande",
+            "Muy grande"};
+        new AlertDialog.Builder(this)
+            .setTitle("Tamaño del teclado")
+            .setItems(nombres, (d, i) -> {
+                if (i == 0) {
+                    // ajuste general: manda sobre el tamaño del tema
+                    SharedPreferences.Editor e =
+                        Ajustador.datos(this).edit();
+                    Ajustador.borrar(e, "Tema");
+                    e.apply();
+                    ajustar("general");
+                } else {
+                    SharedPreferences.Editor e = Ajustador.datos(this)
+                        .edit().putInt("alto", i - 1);
+                    Ajustador.borrar(e, "");
+                    Ajustador.borrar(e, "Tema");
+                    e.apply();
+                }
+            })
+            .show();
     }
 
     private void preguntarSalida() {
@@ -294,7 +352,8 @@ public class Ajustes extends Activity {
     private void mostrar(int n) {
         pagina = n;
         String[] titulos = {"Press key", "Idioma", "Escritura", "Temas",
-            "Disposición y teclado", "Sonido y vibración"};
+            "Disposición y teclado", "Sonido y vibración",
+            "Selecciona tu tamaño"};
 
         FrameLayout raiz = new FrameLayout(this);
         raiz.setBackgroundColor(fondo);
@@ -404,7 +463,14 @@ public class Ajustes extends Activity {
                 ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                     .showSoftInput(prueba, 0), 250);
         }
-        if (!anadir) raiz.addView(boton, p);
+        if (n == 6) {
+            prueba.setVisibility(View.VISIBLE);
+            prueba.requestFocus();
+            prueba.postDelayed(() ->
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .showSoftInput(prueba, 0), 250);
+        }
+        if (!anadir && n != 6) raiz.addView(boton, p);
         setContentView(raiz);
         animar(raiz);
         raiz.getViewTreeObserver()
@@ -488,7 +554,8 @@ public class Ajustes extends Activity {
                 startActivityForResult(in, 1);
             });
         } else if (n == 4) {
-            pasar(temporal, 3, 4);
+            opcion("Tamaño del teclado", v -> elegirTamano());
+            pasar(temporal, 4);
             interruptor("numeros", false, "Fila de números",
                 "Muestra los números sobre el teclado.");
             interruptor("largos", true, "Símbolos de presión larga",
@@ -498,6 +565,10 @@ public class Ajustes extends Activity {
             interruptor("grande", false, "Texto de tecla grande",
                 "Aumenta el tamaño de las letras.");
             deslizador();
+        } else if (n == 6) {
+            lista.addView(texto("Arrastra los bordes del marco verde para "
+                + "cambiar el tamaño, o el centro para moverlo. Toca "
+                + "Aceptar al terminar.", 16, gris));
         } else {
             interruptor("sonido", false, "Sonido de tecla",
                 "Suena al pulsar (no en silencio).");

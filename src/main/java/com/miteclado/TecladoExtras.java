@@ -30,6 +30,9 @@ import org.json.JSONArray;
 public class TecladoExtras extends TecladoCorrector {
 
     private ScrollView panel;
+    private Ajustador ajustador;
+    private android.content.SharedPreferences.OnSharedPreferenceChangeListener
+        alAjustar;
     private LinearLayout lista;
     private LinearLayout panelEmojis;
     private GridView rejilla;
@@ -186,6 +189,14 @@ public class TecladoExtras extends TecladoCorrector {
         return "emoji".equals(t.getTag());
     }
 
+    private void revisarAjuste() {
+        if (ajustador == null) return;
+        ajustador.setVisibility(Ajustador.datos(this).contains("ajustando")
+            ? View.VISIBLE : View.GONE);
+        ajustador.invalidate();
+        ajustador.post(ajustador::invalidate);
+    }
+
     private ClipboardManager portapapeles() {
         return (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
     }
@@ -325,6 +336,7 @@ public class TecladoExtras extends TecladoCorrector {
                     inicio = e.getX();
                     moviendo = false;
                     enEspacio = opcion("cursor", true)
+                        && ajustador.getVisibility() != View.VISIBLE
                         && panel.getVisibility() != View.VISIBLE
                         && panelEmojis.getVisibility() != View.VISIBLE
                         && sobreEspacio(this, e.getRawX(), e.getRawY());
@@ -366,12 +378,23 @@ public class TecladoExtras extends TecladoCorrector {
             iconos(capa);
             return true;
         });
+        ajustador = new Ajustador(this);
+        capa.addView(ajustador, new FrameLayout.LayoutParams(-1, -1));
+        alAjustar = (d, clave) -> revisarAjuste();
+        Ajustador.datos(this)
+            .registerOnSharedPreferenceChangeListener(alAjustar);
+        revisarAjuste();
         return capa;
     }
 
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        // el marco de ajuste nunca aparece en otras aplicaciones
+        if (!getPackageName().equals(info.packageName)) {
+            Ajustador.datos(this).edit().remove("ajustando").apply();
+        }
+        revisarAjuste();
         if (panel != null) panel.setVisibility(View.GONE);
         if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
     }

@@ -152,6 +152,23 @@ public class TecladoService extends InputMethodService {
         }
     }
 
+    View areaTeclas() {
+        return teclas;
+    }
+
+    // tamaño y posición del teclado, en dp
+    void medir(int alto, int izq, int der, int abajo) {
+        for (View v : new View[] {fondo, teclas}) {
+            FrameLayout.LayoutParams p =
+                (FrameLayout.LayoutParams) v.getLayoutParams();
+            p.height = dp(alto);
+            p.leftMargin = dp(izq);
+            p.rightMargin = dp(der);
+            p.bottomMargin = dp(abajo);
+            v.setLayoutParams(p);
+        }
+    }
+
     private void repasarTeclas() {
         for (int i = 0; i < teclas.getChildCount(); i++) {
             LinearLayout linea = (LinearLayout) teclas.getChildAt(i);
@@ -213,8 +230,12 @@ public class TecladoService extends InputMethodService {
         // con texto muy grande el teclado nunca baja de "Grande"
         int base = Math.max(Diseno.alto(this),
             Temas.escalaTexto(this) >= 1.3f ? 300 : 0);
-        int alto = dp(base + (opcion("grande", false) ? 40 : 0));
+        int[] libre = Ajustador.medidas(this);
+        int alto = dp(libre[0] > 0 ? libre[0]
+            : base + (opcion("grande", false) ? 40 : 0));
         altoFila = alto / filas().length;
+        medir(Math.round(alto / getResources().getDisplayMetrics().density),
+            libre[1], libre[2], libre[3]);
         fondo.getLayoutParams().height = alto;
         teclas.getLayoutParams().height = alto;
         fondo.requestLayout();

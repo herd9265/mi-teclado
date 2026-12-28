@@ -79,6 +79,7 @@ public class Temas {
     }
 
     static boolean nuevo = false;
+    static Runnable edicionLibre;
     private static java.util.function.IntConsumer irA;
     private static final java.util.ArrayList<String> ids =
         new java.util.ArrayList<>();
@@ -129,7 +130,8 @@ public class Temas {
     private static final String[] DEL_EDITOR = {"color", "forma", "base",
         "bordes", "colorBorde", "colorTecla", "opacidad", "opacidadImagen",
         "alto",
-        "largos", "imagen", "tema", "textoTam", "fuente", "colorTexto"};
+        "largos", "imagen", "tema", "textoTam", "fuente", "colorTexto", "altoLibreTema",
+        "margenIzqTema", "margenDerTema", "margenAbajoTema"};
 
     // deja el editor como nuevo y recuerda lo que había
     private static void empezar(Activity a) {
@@ -436,6 +438,8 @@ public class Temas {
                     .remove("colorTecla")
                     .remove("textoTam").remove("fuente")
                     .remove("colorTexto")
+                    .remove("altoLibreTema").remove("margenIzqTema")
+                    .remove("margenDerTema").remove("margenAbajoTema")
                     .apply();
                 marcar(a, carta, id, letra);
             });
@@ -573,7 +577,8 @@ public class Temas {
             for (String k : new String[] {"color", "forma", "base",
                     "bordes", "colorBorde", "colorTecla", "opacidad",
                     "opacidadImagen", "alto", "largos", "textoTam", "fuente",
-                    "colorTexto"}) {
+                    "colorTexto", "altoLibreTema", "margenIzqTema",
+                    "margenDerTema", "margenAbajoTema"}) {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
@@ -602,7 +607,8 @@ public class Temas {
             e.putString("tema", id).putBoolean("imagen", imagen);
             for (String k : new String[] {"color", "forma", "base",
                     "colorBorde", "colorTecla", "opacidad", "opacidadImagen", "alto",
-                    "textoTam", "fuente", "colorTexto"}) {
+                    "textoTam", "fuente", "colorTexto", "altoLibreTema",
+                    "margenIzqTema", "margenDerTema", "margenAbajoTema"}) {
                 if (t.has(k)) e.putInt(k, t.getInt(k));
                 else e.remove(k);
             }
@@ -978,13 +984,23 @@ public class Temas {
         fila[0].setOnClickListener(v -> {
             // con texto muy grande solo caben los tamaños grandes
             int desde = datos(a).getInt("textoTam", 100) >= 135 ? 2 : 0;
-            String[] visibles = java.util.Arrays.copyOfRange(
-                tamanos, desde, tamanos.length);
+            java.util.List<String> visibles = new java.util.ArrayList<>(
+                java.util.Arrays.asList(tamanos)
+                    .subList(desde, tamanos.length));
+            visibles.add(0, "Edición libre");
             abrir(a, abrirTamano, new AlertDialog.Builder(a)
                 .setTitle("Tamaño")
-                .setItems(visibles, (d, i) -> {
-                    datos(a).edit().putInt("alto", i + desde).apply();
-                    tamano.setText("Tamaño:  " + visibles[i]);
+                .setItems(visibles.toArray(new String[0]), (d, i) -> {
+                    if (i == 0) {
+                        if (edicionLibre != null) edicionLibre.run();
+                        return;
+                    }
+                    SharedPreferences.Editor e = datos(a).edit()
+                        .putInt("alto", i - 1 + desde);
+                    Ajustador.borrar(e, "Tema");
+                    // 0: este tema usa el tamaño elegido, no el libre
+                    e.putInt("altoLibreTema", 0).apply();
+                    tamano.setText("Tamaño:  " + visibles.get(i));
                 })
                 .create());
         });
