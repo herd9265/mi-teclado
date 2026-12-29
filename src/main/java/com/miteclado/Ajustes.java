@@ -80,6 +80,7 @@ public class Ajustes extends Activity {
             Toast.makeText(this, "Activa Press key",
                 Toast.LENGTH_LONG).show();
             startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            esperarActivacion(600);
             return;
         }
         String elegido = Settings.Secure.getString(getContentResolver(),
@@ -87,8 +88,30 @@ public class Ajustes extends Activity {
         if (!pidioElegir && (elegido == null
                 || !elegido.startsWith(getPackageName() + "/"))) {
             pidioElegir = true;
-            imm.showInputMethodPicker();
+            getWindow().getDecorView()
+                .postDelayed(imm::showInputMethodPicker, 300);
         }
+    }
+
+    // vuelve sola a la app en cuanto se activa el teclado en ajustes
+    private void esperarActivacion(int intentos) {
+        if (intentos <= 0 || isFinishing()) return;
+        getWindow().getDecorView().postDelayed(() -> {
+            InputMethodManager imm =
+                (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            for (android.view.inputmethod.InputMethodInfo m
+                    : imm.getEnabledInputMethodList()) {
+                if (m.getPackageName().equals(getPackageName())) {
+                    if (enAjustes) {
+                        startActivity(new Intent(this, Ajustes.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    }
+                    return;
+                }
+            }
+            esperarActivacion(intentos - 1);
+        }, 300);
     }
 
     @Override
@@ -588,6 +611,36 @@ public class Ajustes extends Activity {
             interruptor("vibSistema", false, "Vibración de Android",
                 "Usa la del celular. Si la apagas, eliges la duración.");
             barraDe("vibMs", "Duración de la vibración", 30, 100, " ms");
+            // cada control depende de su interruptor
+            String[] claves = {"sonido", "vibrar", "vibSistema"};
+            int[] filas = {0, 4, 5};
+            for (int i = 0; i < claves.length; i++) {
+                String clave = claves[i];
+                ((Switch) lista.getChildAt(filas[i]))
+                    .setOnCheckedChangeListener((v, si) -> {
+                        getSharedPreferences("diseno", 0).edit()
+                            .putBoolean(clave, si).apply();
+                        dependencias();
+                    });
+            }
+            dependencias();
+        }
+    }
+
+    private void dependencias() {
+        SharedPreferences d = getSharedPreferences("diseno", 0);
+        boolean sonido = d.getBoolean("sonido", false);
+        boolean vibrar = d.getBoolean("vibrar", true);
+        habilitar(sonido, 1, 2, 3);
+        habilitar(vibrar, 5);
+        habilitar(vibrar && !d.getBoolean("vibSistema", false), 6, 7);
+    }
+
+    private void habilitar(boolean si, int... filas) {
+        for (int i : filas) {
+            View v = lista.getChildAt(i);
+            v.setEnabled(si);
+            v.animate().alpha(si ? 1f : 0.35f).setDuration(200);
         }
     }
 
