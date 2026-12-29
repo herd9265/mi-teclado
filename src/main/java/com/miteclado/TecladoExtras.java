@@ -31,6 +31,16 @@ public class TecladoExtras extends TecladoCorrector {
 
     private ScrollView panel;
     private Ajustador ajustador;
+    private Barra herramientas;
+
+    View base() {
+        return base;
+    }
+
+    void cerrarPaneles() {
+        if (panel != null) panel.setVisibility(View.GONE);
+        if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
+    }
     private android.content.SharedPreferences.OnSharedPreferenceChangeListener
         alAjustar;
     private LinearLayout lista;
@@ -201,7 +211,7 @@ public class TecladoExtras extends TecladoCorrector {
                 : ((View) areaTeclas().getParent()).getPaddingBottom();
             capa.setMinimumHeight(
                 ajustador.getVisibility() == View.VISIBLE
-                    ? px(42 + Ajustador.MAXIMO) + abajo : 0);
+                    ? px(42 + Barra.ALTO + Ajustador.MAXIMO) + abajo : 0);
             capa.requestLayout();
         }
         ajustador.invalidate();
@@ -219,6 +229,7 @@ public class TecladoExtras extends TecladoCorrector {
     }
 
     private void capturar() {
+        if (Barra.incognito(this)) return;
         ClipData c = portapapeles().getPrimaryClip();
         if (c == null || c.getItemCount() == 0) return;
         if (c.getDescription().getExtras() != null
@@ -323,19 +334,18 @@ public class TecladoExtras extends TecladoCorrector {
     @Override
     public View onCreateInputView() {
         LinearLayout caja = (LinearLayout) super.onCreateInputView();
-        LinearLayout barra = (LinearLayout) caja.getChildAt(0);
-        TextView copiar = texto("📋", 18);
-        copiar.setOnClickListener(v -> {
+        herramientas = new Barra(this);
+        herramientas.montar(caja, () -> {
+            cerrarPaneles();
             llenar();
             panel.getLayoutParams().height = caja.getHeight()
                 - caja.getChildAt(1).getPaddingBottom();
             panel.setVisibility(View.VISIBLE);
             panel.requestLayout();
-        });
-        barra.addView(copiar, 0, new LinearLayout.LayoutParams(px(52), -1));
-        TextView voz = texto("🎤", 18);
-        voz.setOnClickListener(v -> dictar());
-        barra.addView(voz, new LinearLayout.LayoutParams(px(52), -1));
+            panel.setAlpha(0f);
+            panel.setTranslationY(px(60));
+            panel.animate().alpha(1f).translationY(0).setDuration(220);
+        }, this::dictar);
 
         FrameLayout capa = new FrameLayout(this) {
             private float inicio;
@@ -349,6 +359,7 @@ public class TecladoExtras extends TecladoCorrector {
                     enEspacio = opcion("cursor", true)
                         && ajustador.getVisibility() != View.VISIBLE
                         && panel.getVisibility() != View.VISIBLE
+                        && !herramientas.abierto()
                         && panelEmojis.getVisibility() != View.VISIBLE
                         && sobreEspacio(this, e.getRawX(), e.getRawY());
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE
@@ -390,6 +401,7 @@ public class TecladoExtras extends TecladoCorrector {
             iconos(capa);
             return true;
         });
+        herramientas.crearMenu(capa);
         ajustador = new Ajustador(this);
         capa.addView(ajustador, new FrameLayout.LayoutParams(-1, -1));
         alAjustar = (d, clave) -> revisarAjuste();
@@ -409,5 +421,6 @@ public class TecladoExtras extends TecladoCorrector {
         revisarAjuste();
         if (panel != null) panel.setVisibility(View.GONE);
         if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
+        if (herramientas != null) herramientas.cerrar();
     }
 }

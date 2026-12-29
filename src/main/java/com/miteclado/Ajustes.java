@@ -50,7 +50,12 @@ public class Ajustes extends Activity {
         barra = oscuro ? 0xFF222222 : 0xFFEEEEEE;
         gris = oscuro ? 0xFFBBBBBB : 0xFF666666;
         if (estado != null) pagina = estado.getInt("pagina");
-        else Temas.nuevo = false;
+        else {
+            Temas.nuevo = false;
+            // abierta desde el menú ⋯ del teclado
+            pagina = getIntent().getIntExtra("pagina", 0);
+            Temas.reiniciar(this);
+        }
         Temas.recuperar(this);
         Temas.edicionLibre = () -> ajustar("tema");
         if (pagina == 6) pagina = Temas.nuevo ? 3 : 4;

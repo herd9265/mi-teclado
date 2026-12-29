@@ -181,6 +181,7 @@ public class TecladoCorrector extends TecladoService {
     }
 
     private void aprender(String antes, String palabra) {
+        if (Barra.incognito(this)) return;
         String p = palabra.toLowerCase();
         SharedPreferences m = memoria();
         SharedPreferences.Editor e = m.edit();
@@ -365,7 +366,7 @@ public class TecladoCorrector extends TecladoService {
         } else {
             CharSequence antes = ic.getTextBeforeCursor(60, 0);
             String palabra = ultima(antes);
-            if (s.equalsIgnoreCase(palabra)) {
+            if (s.equalsIgnoreCase(palabra) && !Barra.incognito(this)) {
                 memoria().edit().putInt(s.toLowerCase(), 1).apply();
             }
             ic.deleteSurroundingText(palabra.length(), 0);
