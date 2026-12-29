@@ -193,6 +193,17 @@ public class TecladoExtras extends TecladoCorrector {
         if (ajustador == null) return;
         ajustador.setVisibility(Ajustador.datos(this).contains("ajustando")
             ? View.VISIBLE : View.GONE);
+        // reserva de una vez el alto máximo para no redimensionar
+        // la ventana mientras se arrastra
+        View capa = (View) ajustador.getParent();
+        if (capa != null) {
+            int abajo = areaTeclas().getRootView() == null ? 0
+                : ((View) areaTeclas().getParent()).getPaddingBottom();
+            capa.setMinimumHeight(
+                ajustador.getVisibility() == View.VISIBLE
+                    ? px(42 + Ajustador.MAXIMO) + abajo : 0);
+            capa.requestLayout();
+        }
         ajustador.invalidate();
         ajustador.post(ajustador::invalidate);
     }
@@ -369,7 +380,8 @@ public class TecladoExtras extends TecladoCorrector {
         panel.setBackgroundColor(0xFF1B1D22);
         panel.addView(lista);
         panel.setVisibility(View.GONE);
-        capa.addView(caja, new FrameLayout.LayoutParams(-1, -2));
+        capa.addView(caja, new FrameLayout.LayoutParams(-1, -2,
+            Gravity.BOTTOM));
         capa.addView(panel, new FrameLayout.LayoutParams(-1, 0));
         base = caja;
         panelEmojis = crearPanelEmojis();

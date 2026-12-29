@@ -11,6 +11,9 @@ import android.view.View;
 // marco con tiradores para cambiar el tamaño del teclado con el dedo
 public class Ajustador extends View {
 
+    // alto máximo (teclado más espacio de abajo), en dp
+    static final int MAXIMO = 420;
+
     private static final String[] CLAVES =
         {"altoLibre", "margenIzq", "margenDer", "margenAbajo"};
 
@@ -23,6 +26,7 @@ public class Ajustador extends View {
     private int zona;
     private float x0, y0;
     private int[] inicio;
+    private int[] ultimo = new int[4];
 
     Ajustador(TecladoService teclado) {
         super(teclado);
@@ -99,7 +103,9 @@ public class Ajustador extends View {
     @Override
     protected void onDraw(Canvas c) {
         ubicar();
-        c.drawColor(0x88000000);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x88000000);
+        c.drawRect(marco, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(3 * dp);
         p.setColor(0xFF00B57A);
@@ -145,6 +151,7 @@ public class Ajustador extends View {
             if (inicio[0] == 0) {
                 inicio[0] = Math.round(marco.height() / dp);
             }
+            ultimo = inicio.clone();
             return true;
         }
         if (zona >= 6) {
@@ -166,10 +173,11 @@ public class Ajustador extends View {
         int der = inicio[2];
         int abajo = inicio[3];
         if (zona == 1) {
-            alto = limite(inicio[0] + arriba, 180, 420);
+            alto = limite(inicio[0] + arriba, 180, MAXIMO - inicio[3]);
         } else if (zona == 2) {
-            abajo = limite(inicio[3] + arriba, 0,
-                Math.min(120, inicio[3] + inicio[0] - 180));
+            abajo = limite(inicio[3] + arriba, 0, Math.min(
+                Math.min(120, MAXIMO - 180),
+                inicio[3] + inicio[0] - 180));
             alto = inicio[0] - (abajo - inicio[3]);
         } else if (zona == 3) {
             izq = limite(inicio[1] + dx, 0, 110);
@@ -179,10 +187,16 @@ public class Ajustador extends View {
             int mover = limite(dx, -inicio[1], inicio[2]);
             izq = inicio[1] + mover;
             der = inicio[2] - mover;
-            abajo = limite(inicio[3] + arriba, 0, 120);
+            abajo = limite(inicio[3] + arriba, 0,
+                Math.max(0, Math.min(120, MAXIMO - alto)));
         }
-        teclado.medir(alto, izq, der, abajo);
-        invalidate();
+        // solo se rehace el diseño si de verdad cambió algo
+        if (alto != ultimo[0] || izq != ultimo[1] || der != ultimo[2]
+                || abajo != ultimo[3]) {
+            ultimo = new int[] {alto, izq, der, abajo};
+            teclado.medir(alto, izq, der, abajo);
+            invalidate();
+        }
         // solo se guarda al soltar: así el arrastre va fluido
         if (accion == MotionEvent.ACTION_UP) {
             String s = sufijo();
