@@ -258,6 +258,10 @@ public class Barra {
             .withEndAction(() -> menu.setVisibility(View.GONE));
     }
 
+    void mostrarFila() {
+        fila.setVisibility(View.VISIBLE);
+    }
+
     boolean abierto() {
         return menu != null && menu.getVisibility() == View.VISIBLE;
     }

@@ -29,7 +29,20 @@ import org.json.JSONArray;
 
 public class TecladoExtras extends TecladoCorrector {
 
-    private ScrollView panel;
+    private FrameLayout panel;
+    private Portapapeles porta;
+
+    void mostrarHerramientas() {
+        herramientas.mostrarFila();
+    }
+
+    @Override
+    public InputConnection getCurrentInputConnection() {
+        if (porta != null && porta.escribiendo != null) {
+            return porta.escribiendo;
+        }
+        return super.getCurrentInputConnection();
+    }
     private Ajustador ajustador;
     private Barra herramientas;
 
@@ -38,12 +51,11 @@ public class TecladoExtras extends TecladoCorrector {
     }
 
     void cerrarPaneles() {
-        if (panel != null) panel.setVisibility(View.GONE);
+        if (porta != null) porta.cerrar();
         if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
     }
     private android.content.SharedPreferences.OnSharedPreferenceChangeListener
         alAjustar;
-    private LinearLayout lista;
     private LinearLayout panelEmojis;
     private GridView rejilla;
     private View base;
@@ -237,28 +249,7 @@ public class TecladoExtras extends TecladoCorrector {
                     "android.content.extra.IS_SENSITIVE")) return;
         CharSequence t = c.getItemAt(0).getText();
         if (t == null || t.toString().trim().isEmpty()) return;
-        ArrayList<String> textos = leer();
-        textos.remove(t.toString());
-        textos.add(0, t.toString());
-        while (textos.size() > 10) textos.remove(10);
-        guardar(textos);
-    }
-
-    private ArrayList<String> leer() {
-        ArrayList<String> textos = new ArrayList<>();
-        try {
-            JSONArray a = new JSONArray(
-                getSharedPreferences("copiados", 0).getString("t", "[]"));
-            for (int i = 0; i < a.length(); i++) textos.add(a.getString(i));
-        } catch (Exception e) {
-            textos.clear();
-        }
-        return textos;
-    }
-
-    private void guardar(ArrayList<String> textos) {
-        getSharedPreferences("copiados", 0).edit()
-            .putString("t", new JSONArray(textos).toString()).apply();
+        Portapapeles.capturar(this, t.toString());
     }
 
     private TextView texto(String s, int tamano) {
@@ -268,34 +259,6 @@ public class TecladoExtras extends TecladoCorrector {
         t.setTextColor(0xFFFFFFFF);
         t.setPadding(px(14), px(10), px(14), px(10));
         return t;
-    }
-
-    private void llenar() {
-        lista.removeAllViews();
-        TextView cerrar = texto("✕ Cerrar", 16);
-        cerrar.setOnClickListener(v -> panel.setVisibility(View.GONE));
-        lista.addView(cerrar);
-        ArrayList<String> textos = leer();
-        if (textos.isEmpty()) {
-            lista.addView(texto("Copia un texto y aparecerá aquí", 15));
-        }
-        for (String s : textos) {
-            TextView t = texto(s, 15);
-            t.setMaxLines(2);
-            t.setOnClickListener(v -> {
-                InputConnection ic = getCurrentInputConnection();
-                if (ic != null) ic.commitText(s, 1);
-                panel.setVisibility(View.GONE);
-            });
-            t.setOnLongClickListener(v -> {
-                ArrayList<String> quedan = leer();
-                quedan.remove(s);
-                guardar(quedan);
-                llenar();
-                return true;
-            });
-            lista.addView(t);
-        }
     }
 
     private void dictar() {
@@ -334,10 +297,11 @@ public class TecladoExtras extends TecladoCorrector {
     @Override
     public View onCreateInputView() {
         LinearLayout caja = (LinearLayout) super.onCreateInputView();
+        porta = new Portapapeles(this);
         herramientas = new Barra(this);
         herramientas.montar(caja, () -> {
             cerrarPaneles();
-            llenar();
+            porta.pintar();
             panel.getLayoutParams().height = caja.getHeight()
                 - caja.getChildAt(1).getPaddingBottom();
             panel.setVisibility(View.VISIBLE);
@@ -385,12 +349,7 @@ public class TecladoExtras extends TecladoCorrector {
                 return true;
             }
         };
-        lista = new LinearLayout(this);
-        lista.setOrientation(LinearLayout.VERTICAL);
-        panel = new ScrollView(this);
-        panel.setBackgroundColor(0xFF1B1D22);
-        panel.addView(lista);
-        panel.setVisibility(View.GONE);
+        panel = porta.vista();
         capa.addView(caja, new FrameLayout.LayoutParams(-1, -2,
             Gravity.BOTTOM));
         capa.addView(panel, new FrameLayout.LayoutParams(-1, 0));
@@ -419,7 +378,7 @@ public class TecladoExtras extends TecladoCorrector {
             Ajustador.datos(this).edit().remove("ajustando").apply();
         }
         revisarAjuste();
-        if (panel != null) panel.setVisibility(View.GONE);
+        if (porta != null) porta.cerrar();
         if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
         if (herramientas != null) herramientas.cerrar();
     }
