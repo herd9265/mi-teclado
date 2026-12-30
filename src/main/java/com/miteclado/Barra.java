@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
@@ -17,6 +18,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.Arrays;
 
 // barra de herramientas y menú ⋯ del teclado
 public class Barra {
@@ -27,6 +30,68 @@ public class Barra {
     private final float dp;
     private LinearLayout menu, fila;
     private TextView puntos;
+    private Runnable abrirPortapapeles, dictado;
+    private FrameLayout organizador;
+    private LinearLayout arribaOrg;
+
+    private static final String[] TODOS = {"voz", "porta", "trad",
+        "idiomas", "ajustes", "temas", "tamano", "incognito"};
+    private static final int MAXIMO = 5;
+
+    private ArrayList<String> enBarra() {
+        String s = teclado.getSharedPreferences("modo", 0)
+            .getString("barra", "voz,porta,trad");
+        ArrayList<String> ids = new ArrayList<>();
+        for (String id : s.split(",")) {
+            if (Arrays.asList(TODOS).contains(id)) ids.add(id);
+        }
+        return ids;
+    }
+
+    private void guardarBarra(ArrayList<String> ids) {
+        teclado.getSharedPreferences("modo", 0).edit()
+            .putString("barra", String.join(",", ids)).apply();
+    }
+
+    private static String nombre(String id) {
+        String[] nombres = {"Voz", "Copiados", "Traducir", "Idiomas",
+            "Ajustes", "Temas", "Tamaño", "Incógnito"};
+        return nombres[Arrays.asList(TODOS).indexOf(id)];
+    }
+
+    private View icono(String id) {
+        int dibujo = id.equals("idiomas") ? 0 : id.equals("temas") ? 2
+            : id.equals("tamano") ? 3 : -1;
+        if (dibujo >= 0) {
+            ImageView v = new ImageView(teclado);
+            v.setImageDrawable(new Iconos(dibujo, 0xFFFFFFFF, px(24)));
+            v.setScaleType(ImageView.ScaleType.CENTER);
+            return v;
+        }
+        String s = id.equals("voz") ? "🎤" : id.equals("porta") ? "📋"
+            : id.equals("trad") ? "A文" : id.equals("ajustes") ? "⚙" : "👓";
+        return texto(s, 18);
+    }
+
+    private void llenarFila() {
+        fila.removeAllViews();
+        for (String id : enBarra()) {
+            View v = icono(id);
+            if (id.equals("incognito") && incognito(teclado)) {
+                v.setBackgroundColor(0xFF00875C);
+            }
+            pulsable(v);
+            v.setOnClickListener(x -> {
+                cerrar();
+                elegir(id);
+            });
+            fila.addView(v, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+        puntos = texto("⋯", 24);
+        pulsable(puntos);
+        puntos.setOnClickListener(x -> alternar());
+        fila.addView(puntos, new LinearLayout.LayoutParams(0, -1, 1));
+    }
 
     Barra(TecladoExtras teclado) {
         this.teclado = teclado;
@@ -75,10 +140,9 @@ public class Barra {
         arriba.setOrientation(LinearLayout.VERTICAL);
         fila = new LinearLayout(teclado);
         fila.setBackgroundColor(0xFF1B1D22);
-        boton("🎤", 18, voz);
-        boton("📋", 18, portapapeles);
-        boton("A文", 16, this::traducir);
-        puntos = boton("⋯", 24, this::alternar);
+        abrirPortapapeles = portapapeles;
+        dictado = voz;
+        llenarFila();
         arriba.addView(fila, new LinearLayout.LayoutParams(-1, px(ALTO)));
         arriba.addView(sugerencias, antes);
         caja.addView(arriba, 0, new LinearLayout.LayoutParams(-1, -2));
@@ -98,19 +162,6 @@ public class Barra {
         });
         ((LinearLayout) sugerencias).addView(flecha, 0,
             new LinearLayout.LayoutParams(px(40), -1));
-    }
-
-    private TextView boton(String s, int tamano, Runnable accion) {
-        TextView t = texto(s, tamano);
-        pulsable(t);
-        t.setOnClickListener(v -> {
-            if (accion != null) {
-                if (!s.equals("⋯")) cerrar();
-                accion.run();
-            }
-        });
-        fila.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
-        return t;
     }
 
     private void traducir() {
@@ -160,60 +211,84 @@ public class Barra {
 
     private void llenar() {
         menu.removeAllViews();
+        TextView organizar = texto("Organizar elementos", 14);
+        organizar.setBackground(redondo(0xFF2A2C33));
+        organizar.setPadding(px(18), px(7), px(18), px(7));
+        pulsable(organizar);
+        organizar.setOnClickListener(v -> organizar());
+        LinearLayout.LayoutParams centro =
+            new LinearLayout.LayoutParams(-2, -2);
+        centro.gravity = Gravity.CENTER_HORIZONTAL;
+        centro.topMargin = px(10);
+        menu.addView(organizar, centro);
+        ArrayList<String> barra = enBarra();
         LinearLayout linea = null;
-        String[] nombres = {"Idiomas", "Ajustes", "Temas", "Tamaño",
-            "Incógnito"};
-        for (int i = 0; i < nombres.length; i++) {
-            if (i % 4 == 0) {
+        int n = 0;
+        for (String id : TODOS) {
+            if (barra.contains(id)) continue;
+            if (n % 4 == 0) {
                 linea = new LinearLayout(teclado);
                 linea.setWeightSum(4);
                 menu.addView(linea, new LinearLayout.LayoutParams(-1, -2));
             }
-            View carta = carta(i, nombres[i]);
-            LinearLayout.LayoutParams p =
-                new LinearLayout.LayoutParams(0, px(76), 1);
-            p.setMargins(px(6), px(10), px(6), 0);
-            linea.addView(carta, p);
+            View carta = carta(id);
+            pulsable(carta);
+            carta.setOnClickListener(v -> elegir(id));
+            linea.addView(carta, margen());
             carta.setScaleX(0.6f);
             carta.setScaleY(0.6f);
             carta.setAlpha(0f);
             carta.animate().scaleX(1f).scaleY(1f).alpha(1f)
-                .setStartDelay(40L * i).setDuration(280)
+                .setStartDelay(40L * n++).setDuration(280)
                 .setInterpolator(new OvershootInterpolator(1.6f));
         }
     }
 
-    private View carta(int n, String nombre) {
+    private GradientDrawable redondo(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(12));
+        g.setColor(color);
+        return g;
+    }
+
+    private LinearLayout.LayoutParams margen() {
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(0, px(70), 1);
+        p.setMargins(px(6), px(10), px(6), 0);
+        return p;
+    }
+
+    private View carta(String id) {
         LinearLayout c = new LinearLayout(teclado);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER);
-        GradientDrawable fondo = new GradientDrawable();
-        fondo.setCornerRadius(px(12));
-        boolean activo = n == 4 && incognito(teclado);
-        fondo.setColor(activo ? 0xFF00875C : 0xFF2A2C33);
-        c.setBackground(fondo);
-        if (n == 0 || n == 2 || n == 3) {
-            ImageView icono = new ImageView(teclado);
-            icono.setImageDrawable(new Iconos(
-                n == 0 ? 0 : n == 2 ? 2 : 3, 0xFFFFFFFF, px(26)));
-            c.addView(icono, px(26), px(26));
-        } else {
-            c.addView(texto(n == 1 ? "⚙" : "👓", 20), -2, px(30));
-        }
-        c.addView(texto(nombre, 12));
-        pulsable(c);
-        c.setOnClickListener(v -> elegir(n));
+        c.setBackground(redondo(
+            id.equals("incognito") && incognito(teclado)
+                ? 0xFF00875C : 0xFF2A2C33));
+        c.addView(icono(id), -2, px(32));
+        TextView t = texto(nombre(id), 12);
+        t.setSingleLine(true);
+        c.addView(t);
         return c;
     }
 
-    private void elegir(int n) {
-        if (n == 0) {
+    private void elegir(String id) {
+        if (id.equals("voz")) {
+            cerrar();
+            dictado.run();
+        } else if (id.equals("porta")) {
+            cerrar();
+            abrirPortapapeles.run();
+        } else if (id.equals("trad")) {
+            cerrar();
+            traducir();
+        } else if (id.equals("idiomas")) {
             abrirApp(1);
-        } else if (n == 1) {
+        } else if (id.equals("ajustes")) {
             abrirApp(0);
-        } else if (n == 2) {
+        } else if (id.equals("temas")) {
             abrirApp(3);
-        } else if (n == 3) {
+        } else if (id.equals("tamano")) {
             cerrar();
             SharedPreferences.Editor e = Ajustador.datos(teclado).edit();
             Ajustador.borrar(e, "Tema");
@@ -224,8 +299,197 @@ public class Barra {
                 .putBoolean("incognito", nuevo).apply();
             avisar(nuevo ? "Incógnito: no aprendo palabras ni guardo copias"
                 : "Incógnito desactivado");
-            llenar();
+            llenarFila();
+            if (menu.getVisibility() == View.VISIBLE) {
+                puntos.setText("✕");
+                llenar();
+            }
         }
+    }
+
+    // ---------- organizar arrastrando ----------
+
+    private void organizar() {
+        cerrar();
+        teclado.cerrarPaneles();
+        FrameLayout capa = (FrameLayout) menu.getParent();
+        LinearLayout caja = (LinearLayout) teclado.base();
+        int abajo = caja.getChildAt(1).getPaddingBottom();
+        organizador = new FrameLayout(teclado);
+        organizador.setBackgroundColor(0xFF1B1D22);
+        organizador.setClickable(true);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+            -1, caja.getHeight() - abajo, Gravity.BOTTOM);
+        p.bottomMargin = abajo;
+        capa.addView(organizador, p);
+        pintarOrganizador();
+        organizador.setAlpha(0f);
+        organizador.setTranslationY(px(60));
+        organizador.animate().alpha(1f).translationY(0).setDuration(240)
+            .setInterpolator(new DecelerateInterpolator());
+    }
+
+    private void cerrarOrganizador() {
+        if (organizador == null) return;
+        FrameLayout viejo = organizador;
+        organizador = null;
+        viejo.animate().alpha(0f).translationY(px(60)).setDuration(160)
+            .withEndAction(() ->
+                ((FrameLayout) viejo.getParent()).removeView(viejo));
+    }
+
+    private void pintarOrganizador() {
+        organizador.removeAllViews();
+        LinearLayout todo = new LinearLayout(teclado);
+        todo.setOrientation(LinearLayout.VERTICAL);
+        organizador.addView(todo, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout titulo = new LinearLayout(teclado);
+        titulo.setGravity(Gravity.CENTER_VERTICAL);
+        titulo.setPadding(px(12), 0, px(12), 0);
+        TextView atras = texto("‹  Personalizar barra", 16);
+        atras.setGravity(Gravity.CENTER_VERTICAL);
+        atras.setOnClickListener(v -> cerrarOrganizador());
+        titulo.addView(atras, new LinearLayout.LayoutParams(0, -1, 1));
+        TextView listo = texto("Listo", 16);
+        listo.setTextColor(0xFF00B57A);
+        listo.setPadding(px(12), 0, 0, 0);
+        listo.setOnClickListener(v -> cerrarOrganizador());
+        titulo.addView(listo, -2, -1);
+        todo.addView(titulo, new LinearLayout.LayoutParams(-1, px(44)));
+
+        ArrayList<String> barra = enBarra();
+        arribaOrg = new LinearLayout(teclado);
+        arribaOrg.setWeightSum(MAXIMO);
+        arribaOrg.setBackground(redondo(0xFF222329));
+        arribaOrg.setMinimumHeight(px(86));
+        for (String id : barra) arrastrable(arribaOrg, id, margen());
+        todo.addView(arribaOrg, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView ayuda = texto("Arrastra para organizar o agregar", 13);
+        ayuda.setPadding(0, px(8), 0, 0);
+        todo.addView(ayuda);
+
+        LinearLayout linea = null;
+        int n = 0;
+        for (String id : TODOS) {
+            if (barra.contains(id)) continue;
+            if (n++ % 4 == 0) {
+                linea = new LinearLayout(teclado);
+                linea.setWeightSum(4);
+                todo.addView(linea, new LinearLayout.LayoutParams(-1, -2));
+            }
+            arrastrable(linea, id, margen());
+        }
+    }
+
+    private void arrastrable(LinearLayout padre, String id,
+            LinearLayout.LayoutParams lugar) {
+        View carta = carta(id);
+        padre.addView(carta, lugar);
+        carta.setOnTouchListener(new View.OnTouchListener() {
+            private float x0, y0;
+            private boolean movido;
+            private View copia;
+            private int destino = -1;
+
+            public boolean onTouch(View v, MotionEvent e) {
+                if (organizador == null) return false;
+                int accion = e.getActionMasked();
+                float dx = e.getRawX() - x0;
+                float dy = e.getRawY() - y0;
+                if (accion == MotionEvent.ACTION_DOWN) {
+                    x0 = e.getRawX();
+                    y0 = e.getRawY();
+                    movido = false;
+                    destino = -1;
+                    v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80);
+                } else if (accion == MotionEvent.ACTION_MOVE) {
+                    if (!movido && Math.hypot(dx, dy) > px(8)) {
+                        movido = true;
+                        copia = carta(id);
+                        int[] a = new int[2];
+                        int[] b = new int[2];
+                        v.getLocationInWindow(a);
+                        organizador.getLocationInWindow(b);
+                        FrameLayout.LayoutParams p =
+                            new FrameLayout.LayoutParams(
+                                v.getWidth(), v.getHeight());
+                        p.leftMargin = a[0] - b[0];
+                        p.topMargin = a[1] - b[1];
+                        organizador.addView(copia, p);
+                        copia.animate().scaleX(1.15f).scaleY(1.15f)
+                            .setDuration(120);
+                        copia.setElevation(px(8));
+                        v.setAlpha(0.25f);
+                    }
+                    if (movido) {
+                        copia.setTranslationX(dx);
+                        copia.setTranslationY(dy);
+                        abrirHueco(e.getRawX(), e.getRawY(), v);
+                    }
+                } else if (accion == MotionEvent.ACTION_UP) {
+                    ArrayList<String> ids = enBarra();
+                    boolean estaba = ids.contains(id);
+                    if (!movido) {
+                        // un toque también la sube o la baja
+                        if (estaba) ids.remove(id);
+                        else if (ids.size() < MAXIMO) ids.add(id);
+                    } else if (destino >= 0) {
+                        ids.remove(id);
+                        if (ids.size() < MAXIMO) {
+                            ids.add(Math.min(destino, ids.size()), id);
+                        } else {
+                            avisar("La barra admite " + MAXIMO);
+                            return terminar();
+                        }
+                    } else {
+                        ids.remove(id);
+                    }
+                    guardarBarra(ids);
+                    return terminar();
+                } else if (accion == MotionEvent.ACTION_CANCEL) {
+                    terminar();
+                }
+                return true;
+            }
+
+            // los vecinos se apartan para mostrar dónde va a caer
+            private void abrirHueco(float x, float y, View propia) {
+                int[] a = new int[2];
+                arribaOrg.getLocationOnScreen(a);
+                boolean encima = y < a[1] + arribaOrg.getHeight() + px(20);
+                float ancho = arribaOrg.getWidth() / (float) MAXIMO;
+                int nuevo = -1;
+                if (encima) {
+                    int otros = arribaOrg.getChildCount()
+                        - (propia.getParent() == arribaOrg ? 1 : 0);
+                    nuevo = Math.max(0,
+                        Math.min(otros, (int) ((x - a[0]) / ancho)));
+                }
+                if (nuevo == destino) return;
+                destino = nuevo;
+                int orden = 0;
+                for (int i = 0; i < arribaOrg.getChildCount(); i++) {
+                    View h = arribaOrg.getChildAt(i);
+                    if (h == propia) continue;
+                    int lugar = destino >= 0 && orden >= destino
+                        ? orden + 1 : orden;
+                    h.animate().translationX((lugar - i) * ancho)
+                        .setDuration(160);
+                    orden++;
+                }
+            }
+
+            private boolean terminar() {
+                organizador.post(() -> {
+                    if (organizador == null) return;
+                    llenarFila();
+                    pintarOrganizador();
+                });
+                return true;
+            }
+        });
     }
 
     private void alternar() {
@@ -252,6 +516,7 @@ public class Barra {
     }
 
     void cerrar() {
+        cerrarOrganizador();
         if (menu == null || menu.getVisibility() != View.VISIBLE) return;
         puntos.setText("⋯");
         menu.animate().alpha(0f).translationY(px(60)).setDuration(160)
@@ -263,6 +528,7 @@ public class Barra {
     }
 
     boolean abierto() {
-        return menu != null && menu.getVisibility() == View.VISIBLE;
+        return organizador != null
+            || menu != null && menu.getVisibility() == View.VISIBLE;
     }
 }
