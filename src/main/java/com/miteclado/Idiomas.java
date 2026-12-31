@@ -17,6 +17,7 @@ public class Idiomas {
     // código, nombre, letras con acento (letra normal seguida de especial)
     private static final String[][] TODOS = {
         {"es", "Español", "aáeéiíoóuú"},
+        {"es_419", "Español (Latinoamérica)", "aáeéiíoóuú"},
         {"en", "Inglés", ""},
         {"pt_br", "Portugués", "aãeéiíoóuúcç"},
         {"fr", "Francés", "aàeéiîoôuùcç"},
@@ -36,6 +37,57 @@ public class Idiomas {
         {"id", "Indonesio", ""}};
 
     static boolean anadiendo = false;
+
+    private static final String VOSEO =
+        "vos sos tenés querés podés sabés hacés venís decís vení mirá dale ";
+    private static final String[][] PAISES = {
+        {"Argentina", VOSEO + "che boludo laburo mina pibe guita bondi quilombo posta re birra colectivo"},
+        {"Bolivia", "pues nomás yapa chompa wawa ch'aki elay camba colla"},
+        {"Chile", "weón wea po cachai bacán fome pololo polola altiro luca micro pega"},
+        {"Colombia", "parce parcero chévere bacano berraco chimba guayabo plata tinto pola rumba mijo sumercé"},
+        {"Costa Rica", VOSEO + "mae tuanis pura vida chunche brete harina roco güila"},
+        {"Cuba", "asere acere qué bolá guagua jama pincha yuma fula"},
+        {"Ecuador", "ñaño ñaña chévere chuta guagua achachay chiro pana bacán"},
+        {"El Salvador", VOSEO + "cipote bicho chivo pisto guaro puchica"},
+        {"Guatemala", VOSEO + "patojo chilero pisto chapín shute"},
+        {"Honduras", VOSEO + "cipote pisto catracho maje jalón"},
+        {"México", "güey wey órale chido padre neta chamba lana ahorita chavo morro mande híjole"},
+        {"Nicaragua", VOSEO + "chavalo tuani maje nica riales"},
+        {"Panamá", "chuleta xopá fren pelao chombo vaina chévere"},
+        {"Paraguay", VOSEO + "nde pio luego argel tereré guaraní"},
+        {"Perú", "pata causa chamba chévere jato tombo pituco cañaveral pe"},
+        {"Puerto Rico", "chavos wepa boricua corillo janguear guagua mahón"},
+        {"República Dominicana", "vaina tigre chin jevi colmado concho guagua"},
+        {"Uruguay", VOSEO + "bo ta gurí championes bizcocho botija"},
+        {"Venezuela", "chamo chama pana chévere vaina burda arrecho coroto cambur"}};
+
+    static String pais(Context c) {
+        return datos(c).getString("pais", "");
+    }
+
+    static String[] palabrasDelPais(Context c) {
+        for (String[] p : PAISES) {
+            if (p[0].equals(pais(c))) return p[1].split(" ");
+        }
+        return new String[0];
+    }
+
+    private static String nombre(Context c, String codigo) {
+        return codigo.equals("es_419") && !pais(c).isEmpty()
+            ? "Español (" + pais(c) + ")" : buscar(codigo)[1];
+    }
+
+    private static void elegirPais(Activity a, Runnable despues) {
+        String[] nombres = new String[PAISES.length];
+        for (int i = 0; i < nombres.length; i++) nombres[i] = PAISES[i][0];
+        new AlertDialog.Builder(a)
+            .setTitle("¿De qué país eres?")
+            .setItems(nombres, (d, i) -> {
+                datos(a).edit().putString("pais", nombres[i]).apply();
+                despues.run();
+            })
+            .show();
+    }
 
     private static SharedPreferences datos(Context c) {
         return c.getSharedPreferences("diseno", 0);
@@ -116,7 +168,7 @@ public class Idiomas {
         android.graphics.drawable.GradientDrawable aro =
             new android.graphics.drawable.GradientDrawable();
         aro.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        aro.setStroke(Math.round(3 * dp), 0xFF00B57A);
+        aro.setStroke(Math.round(2 * dp), 0xFF00B57A);
         android.graphics.drawable.GradientDrawable centro =
             new android.graphics.drawable.GradientDrawable();
         centro.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -124,9 +176,9 @@ public class Idiomas {
         android.graphics.drawable.LayerDrawable capas =
             new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[] {aro, centro});
-        int hueco = Math.round(7 * dp);
+        int hueco = Math.round(5 * dp);
         capas.setLayerInset(1, hueco, hueco, hueco, hueco);
-        int lado = Math.round(30 * dp);
+        int lado = Math.round(22 * dp);
         capas.setBounds(0, 0, lado, lado);
         return capas;
     }
@@ -137,9 +189,17 @@ public class Idiomas {
         if (!anadiendo) {
             for (String codigo : activos) {
                 boolean este = codigo.equals(actual(a));
-                LinearLayout t = renglon(a, buscar(codigo)[1],
+                LinearLayout t = renglon(a, nombre(a, codigo),
                     este ? "punto" : "", letra);
                 t.setOnClickListener(v -> {
+                    // tocarlo otra vez permite cambiar de país
+                    if (codigo.equals("es_419") && (este || pais(a).isEmpty())) {
+                        elegirPais(a, () -> {
+                            datos(a).edit().putString("idioma", codigo).apply();
+                            repintar.run();
+                        });
+                        return;
+                    }
                     datos(a).edit().putString("idioma", codigo).apply();
                     repintar.run();
                 });
@@ -156,19 +216,25 @@ public class Idiomas {
         EditText buscador = new EditText(a);
         buscador.setHint("Buscar idioma");
         buscador.setCompoundDrawables(
-            Temas.dibujo(a, R.drawable.ic_buscar, 0xFF888888, 24),
+            Temas.dibujo(a, R.drawable.ic_buscar, 0xFF888888, 18),
             null, null, null);
         buscador.setCompoundDrawablePadding(24);
+        float dp = a.getResources().getDisplayMetrics().density;
+        buscador.setTextSize(15);
         android.graphics.drawable.GradientDrawable borde =
             new android.graphics.drawable.GradientDrawable();
         borde.setStroke(3, Temas.marco(a));
         borde.setCornerRadius(30);
         buscador.setBackground(borde);
-        buscador.setPadding(40, 30, 40, 30);
+        buscador.setPadding(Math.round(12 * dp), Math.round(7 * dp),
+            Math.round(12 * dp), Math.round(7 * dp));
         buscador.setSingleLine(true);
         buscador.setTextColor(letra);
         buscador.setHintTextColor(0xFF888888);
-        lista.addView(buscador);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(Math.round(16 * dp), Math.round(8 * dp),
+            Math.round(16 * dp), Math.round(4 * dp));
+        lista.addView(buscador, lp);
         LinearLayout resultados = new LinearLayout(a);
         resultados.setOrientation(LinearLayout.VERTICAL);
         lista.addView(resultados);
@@ -189,13 +255,18 @@ public class Idiomas {
         for (String[] i : TODOS) {
             if (!i[1].toLowerCase().contains(filtro)) continue;
             boolean puesto = activos(a).contains(i[0]);
-            LinearLayout t = renglon(a, i[1], puesto ? "listo" : "mas", letra);
-            t.setOnClickListener(v -> {
+            LinearLayout t = renglon(a, nombre(a, i[0]),
+                puesto ? "listo" : "mas", letra);
+            Runnable anadir = () -> {
                 ArrayList<String> nuevos = activos(a);
                 if (!nuevos.contains(i[0])) nuevos.add(i[0]);
                 datos(a).edit()
                     .putString("idiomas", String.join(",", nuevos)).apply();
                 llenar(a, lista, filtro, letra);
+            };
+            t.setOnClickListener(v -> {
+                if (i[0].equals("es_419")) elegirPais(a, anadir);
+                else anadir.run();
             });
             lista.addView(t);
         }

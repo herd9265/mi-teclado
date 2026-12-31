@@ -566,7 +566,7 @@ public class Ajustes extends Activity {
                     .setPositiveButton("Borrar", (d, w) ->
 {
                         for (String c : Idiomas.activos(this)) {
-                            getSharedPreferences(c.equals("es")
+                            getSharedPreferences(c.startsWith("es")
                                 ? "palabras" : "palabras_" + c, 0)
                                 .edit().clear().apply();
                         }

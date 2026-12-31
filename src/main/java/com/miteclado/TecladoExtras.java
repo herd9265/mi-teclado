@@ -1,5 +1,7 @@
 package com.miteclado;
 
+import java.util.List;
+import java.util.HashMap;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -77,6 +79,9 @@ public class TecladoExtras extends TecladoCorrector {
                         grupo = new ArrayList<>();
                         grupos.add(grupo);
                     }
+                } else if (linea.contains("; fully-qualified")
+                        && linea.contains("skin tone")) {
+                    guardarTono(linea, pincel);
                 } else if (grupo != null && !linea.startsWith("#")
                         && linea.contains("; fully-qualified")
                         && !linea.contains("skin tone")) {
@@ -91,6 +96,59 @@ public class TecladoExtras extends TecladoCorrector {
         } catch (Exception e) {
             grupos.clear();
         }
+    }
+
+    private final HashMap<String, ArrayList<String>> tonos = new HashMap<>();
+
+    private static String sinTono(String e) {
+        return e.replaceAll("[\\x{1F3FB}-\\x{1F3FF}\\x{FE0F}]", "");
+    }
+
+    private void guardarTono(String linea, Paint pincel) {
+        StringBuilder e = new StringBuilder();
+        String unico = null;
+        for (String c : linea.substring(0, linea.indexOf(';'))
+                .trim().split(" ")) {
+            int n = Integer.parseInt(c, 16);
+            if (n >= 0x1F3FB && n <= 0x1F3FF) {
+                if (unico != null && !unico.equals(c)) return;
+                unico = c;
+            }
+            e.appendCodePoint(n);
+        }
+        if (!pincel.hasGlyph(e.toString())) return;
+        tonos.computeIfAbsent(sinTono(e.toString()), k -> new ArrayList<>())
+            .add(e.toString());
+    }
+
+    private List<String> buscarEmojis(String consulta) {
+        List<String> r = new ArrayList<>();
+        String[] pedidas = consulta.trim().split(" +");
+        Paint pincel = new Paint();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                getAssets().open("emojis_es.txt"), "UTF-8"))) {
+            String linea;
+            while ((linea = in.readLine()) != null && r.size() < 40) {
+                int corte = linea.indexOf('|');
+                String palabras = " " + linea.substring(corte + 1);
+                boolean va = true;
+                for (String q : pedidas) va &= palabras.contains(" " + q);
+                String emoji = linea.substring(0, corte);
+                if (va && pincel.hasGlyph(emoji)) r.add(emoji);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("PressKey", "sin nombres de emojis", e);
+        }
+        return r;
+    }
+
+    private void abrirBusquedaEmojis() {
+        panelEmojis.setVisibility(View.GONE);
+        porta.abrirBuscador(this::buscarEmojis, 24, emoji -> {
+            porta.cerrar();
+            usar(emoji);
+            abrirEmojis();
+        }, this::abrirEmojis);
     }
 
     private ArrayList<String> recientes() {
@@ -116,6 +174,10 @@ public class TecladoExtras extends TecladoCorrector {
     private void mostrarGrupo(int n) {
         ArrayList<String> datos = n == 0 ? recientes()
             : n <= grupos.size() ? grupos.get(n - 1) : new ArrayList<>();
+        mostrarEmojis(datos);
+    }
+
+    private void mostrarEmojis(ArrayList<String> datos) {
         rejilla.setAdapter(new ArrayAdapter<String>(this, 0, datos) {
             @Override
             public View getView(int i, View vieja, ViewGroup padre) {
@@ -145,6 +207,16 @@ public class TecladoExtras extends TecladoCorrector {
         rejilla.setNumColumns(8);
         rejilla.setOnItemClickListener((a, v, i, id) ->
             usar(((TextView) v).getText().toString()));
+        // dejar presionado muestra los tonos de piel
+        rejilla.setOnItemLongClickListener((a, v, i, id) -> {
+            String e = ((TextView) v).getText().toString();
+            ArrayList<String> variantes = tonos.get(sinTono(e));
+            if (variantes == null) return false;
+            ArrayList<String> todos = new ArrayList<>(variantes);
+            todos.add(0, e.replaceAll("[\\x{1F3FB}-\\x{1F3FF}]", ""));
+            mostrarEmojis(todos);
+            return true;
+        });
         p.addView(rejilla, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout abajo = new LinearLayout(this);
         for (int i = -1; i <= PESTANAS.length; i++) {
@@ -162,6 +234,11 @@ public class TecladoExtras extends TecladoCorrector {
             });
             abajo.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
         }
+        TextView lupa = texto("🔍", 18);
+        lupa.setPadding(0, 0, 0, 0);
+        lupa.setGravity(Gravity.CENTER);
+        lupa.setOnClickListener(v -> abrirBusquedaEmojis());
+        abajo.addView(lupa, 1, new LinearLayout.LayoutParams(0, -1, 1));
         p.addView(abajo, new LinearLayout.LayoutParams(-1, px(42)));
         p.setVisibility(View.GONE);
         return p;

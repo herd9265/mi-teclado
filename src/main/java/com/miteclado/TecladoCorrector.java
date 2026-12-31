@@ -24,6 +24,7 @@ public class TecladoCorrector extends TecladoService {
     private volatile ArrayList<String> palabras = new ArrayList<>();
     private volatile ArrayList<String> planas = new ArrayList<>();
     private String cargado = "";
+    private String paisCargado = "";
     private TextView idioma;
     private SharedPreferences.OnSharedPreferenceChangeListener alIdioma;
     private volatile boolean listo = false;
@@ -35,7 +36,8 @@ public class TecladoCorrector extends TecladoService {
         super.onCreate();
         cargar();
         alIdioma = (d, clave) -> {
-            if ("idioma".equals(clave) || "idiomas".equals(clave)) {
+            if ("idioma".equals(clave) || "idiomas".equals(clave)
+                    || "pais".equals(clave)) {
                 cargar();
                 marcarIdioma();
                 sugerir();
@@ -47,8 +49,13 @@ public class TecladoCorrector extends TecladoService {
 
     private void cargar() {
         String codigo = Idiomas.actual(this);
-        if (codigo.equals(cargado)) return;
+        String pais = codigo.equals("es_419") ? Idiomas.pais(this) : "";
+        if (codigo.equals(cargado) && pais.equals(paisCargado)) return;
         cargado = codigo;
+        paisCargado = pais;
+        String[] propias = pais.isEmpty()
+            ? new String[0] : Idiomas.palabrasDelPais(this);
+        String archivo = codigo.startsWith("es") ? "es" : codigo;
         listo = false;
         new Thread(() -> {
             HashMap<String, Integer> c = new HashMap<>();
@@ -57,7 +64,7 @@ public class TecladoCorrector extends TecladoService {
             ArrayList<String> pla = new ArrayList<>();
             try (BufferedReader r = new BufferedReader(
                     new InputStreamReader(
-                        getAssets().open(codigo + ".txt"), "UTF-8"))) {
+                        getAssets().open(archivo + ".txt"), "UTF-8"))) {
                 String linea;
                 while ((linea = r.readLine()) != null) {
                     String[] p = linea.split(" ");
@@ -71,7 +78,17 @@ public class TecladoCorrector extends TecladoService {
             } catch (Exception e) {
                 return;
             }
-            if (!codigo.equals(cargado)) return;
+            for (String w : propias) {
+                if (c.containsKey(w) && c.get(w) >= 800) continue;
+                String plana = plano(w);
+                if (!c.containsKey(w)) {
+                    pal.add(w);
+                    pla.add(plana);
+                }
+                c.put(w, 800);
+                if (!plana.equals(w)) a.putIfAbsent(plana, w);
+            }
+            if (!codigo.equals(cargado) || !pais.equals(paisCargado)) return;
             cuentas = c;
             acentos = a;
             palabras = pal;
@@ -101,7 +118,7 @@ public class TecladoCorrector extends TecladoService {
     private SharedPreferences memoria() {
         String c = Idiomas.actual(this);
         return getSharedPreferences(
-            c.equals("es") ? "palabras" : "palabras_" + c, 0);
+            c.startsWith("es") ? "palabras" : "palabras_" + c, 0);
     }
 
     private int tipo() {
@@ -179,7 +196,7 @@ public class TecladoCorrector extends TecladoService {
         String p = escrita.toLowerCase();
         // "=" marca las palabras que tú decidiste dejar así
         if (!listo || p.isEmpty() || memoria().contains("=" + p)) return p;
-        boolean es = cargado.equals("es");
+        boolean es = cargado.startsWith("es");
         String conAcento = acentos.get(plano(p));
         if (conAcento != null && !conAcento.equals(p)) {
             if (es && (SIEMPRE.contains(" " + p + " ")
@@ -198,7 +215,7 @@ public class TecladoCorrector extends TecladoService {
         String abc = "abcdefghijklmnopqrstuvwxyz";
         for (char c : "ñáéíóúàèìòùâêîôûäëïöüãõçåøæßąćęłńśżźčěřšžășțğış"
                 .toCharArray()) {
-            if (cargado.equals("es") ? "ñáéíóú".indexOf(c) >= 0
+            if (cargado.startsWith("es") ? "ñáéíóú".indexOf(c) >= 0
                     : Idiomas.especial(this, String.valueOf(plano(
                         String.valueOf(c)).charAt(0))) != null) abc += c;
         }
@@ -436,7 +453,7 @@ public class TecladoCorrector extends TecladoService {
                 String previa = ultima(antes.toString().trim());
                 String siguientes = memoria().getString(
                     ">" + previa.toLowerCase(), "");
-                for (String s : (siguientes + (cargado.equals("es") ? " de que no" : "")).split(" ")) {
+                for (String s : (siguientes + (cargado.startsWith("es") ? " de que no" : "")).split(" ")) {
                     if (!s.isEmpty() && ideas.size() < 3) ideas.add(s);
                 }
             }

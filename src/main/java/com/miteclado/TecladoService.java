@@ -253,7 +253,7 @@ public class TecladoService extends InputMethodService {
                 "ABC espacio ↵" };
         }
         String[] f = Diseno.filas(this, simbolos);
-        if (!Idiomas.actual(this).equals("es")) {
+        if (!Idiomas.actual(this).startsWith("es")) {
             for (int i = 0; i < f.length; i++) {
                 f[i] = f[i].replace(" ñ", "");
             }

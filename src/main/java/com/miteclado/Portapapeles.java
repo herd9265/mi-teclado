@@ -1,5 +1,9 @@
 package com.miteclado;
 
+import java.util.function.Function;
+import java.util.function.Consumer;
+import java.util.List;
+import java.util.ArrayList;
 import java.text.Normalizer;
 import android.widget.HorizontalScrollView;
 import android.text.TextUtils;
@@ -199,7 +203,25 @@ public class Portapapeles {
         TextView lupa = texto("", 24);
         conIcono(lupa, R.drawable.ic_buscar);
         Barra.pulsable(lupa);
-        lupa.setOnClickListener(v -> abrirBuscador());
+        lupa.setOnClickListener(v -> abrirBuscador(q -> {
+            List<String> r = new ArrayList<>();
+            try {
+                JSONArray items = leer(teclado).getJSONArray("items");
+                for (int i = 0; i < items.length(); i++) {
+                    String s = items.getJSONObject(i).getString("t");
+                    if (simple(s).contains(q)) r.add(s);
+                }
+            } catch (Exception ex) {
+                android.util.Log.w("PressKey", "no se pudo leer", ex);
+            }
+            return r;
+        }, 14, s -> {
+            cerrar(); // primero se suelta el buscador
+            pegar(s);
+        }, () -> {
+            raiz.setVisibility(View.VISIBLE);
+            pintar(false);
+        }));
         barra.addView(lupa);
         TextView mas = texto("", 24);
         conIcono(mas, R.drawable.ic_suma);
@@ -518,7 +540,8 @@ public class Portapapeles {
     // ---------- buscar ----------
 
     // el teclado queda libre para escribir lo que se busca
-    private void abrirBuscador() {
+    void abrirBuscador(Function<String, List<String>> fuente, int tamano,
+            Consumer<String> alElegir, Runnable alSalir) {
         cerrarEditor();
         StringBuilder busca = new StringBuilder();
         FrameLayout capa = (FrameLayout) raiz.getParent();
@@ -535,9 +558,8 @@ public class Portapapeles {
         uno.setGravity(Gravity.CENTER_VERTICAL);
         TextView salir = texto("✕", 18);
         salir.setOnClickListener(v -> {
-            cerrarEditor();
-            raiz.setVisibility(View.VISIBLE);
-            pintar(false);
+            cerrar();
+            alSalir.run();
         });
         uno.addView(salir);
         TextView campo = texto("", 16);
@@ -555,31 +577,20 @@ public class Portapapeles {
         Runnable filtrar = () -> {
             campo.setText(busca + "|");
             fila.removeAllViews();
-            try {
-                JSONArray items = leer(teclado).getJSONArray("items");
-                String q = simple(busca.toString());
-                for (int i = 0; i < items.length(); i++) {
-                    String s = items.getJSONObject(i).getString("t");
-                    if (!simple(s).contains(q)) continue;
-                    TextView r = texto(s.replace('\n', ' '), 14);
-                    r.setSingleLine(true);
-                    r.setEllipsize(TextUtils.TruncateAt.END);
-                    r.setMaxWidth(px(200));
-                    r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
-                    r.setOnClickListener(v -> {
-                        cerrar(); // primero se suelta el buscador
-                        pegar(s);
-                    });
-                    LinearLayout.LayoutParams p =
-                        new LinearLayout.LayoutParams(-2, -1);
-                    p.setMargins(px(4), px(3), px(2), px(3));
-                    fila.addView(r, p);
-                }
-                if (fila.getChildCount() == 0) {
-                    fila.addView(texto("Sin resultados", 14));
-                }
-            } catch (Exception ex) {
-                fila.addView(texto("No se pudo leer", 14));
+            for (String s : fuente.apply(simple(busca.toString()))) {
+                TextView r = texto(s.replace('\n', ' '), tamano);
+                r.setSingleLine(true);
+                r.setEllipsize(TextUtils.TruncateAt.END);
+                r.setMaxWidth(px(200));
+                r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
+                r.setOnClickListener(v -> alElegir.accept(s));
+                LinearLayout.LayoutParams p =
+                    new LinearLayout.LayoutParams(-2, -1);
+                p.setMargins(px(4), px(3), px(2), px(3));
+                fila.addView(r, p);
+            }
+            if (fila.getChildCount() == 0) {
+                fila.addView(texto("Sin resultados", 14));
             }
         };
         filtrar.run();
