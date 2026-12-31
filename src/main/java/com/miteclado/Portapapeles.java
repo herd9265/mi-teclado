@@ -1,5 +1,7 @@
 package com.miteclado;
 
+import android.widget.ImageView;
+import android.graphics.Color;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
@@ -115,6 +117,12 @@ public class Portapapeles {
         return t;
     }
 
+    private void conIcono(TextView t, int res) {
+        t.setCompoundDrawables(
+            Temas.dibujo(teclado, res, 0xFFFFFFFF, 20), null, null, null);
+        t.setCompoundDrawablePadding(px(10));
+    }
+
     private GradientDrawable fondo(int relleno, int borde) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(relleno);
@@ -155,10 +163,12 @@ public class Portapapeles {
         cuerpo.removeAllViews();
         LinearLayout barra = new LinearLayout(teclado);
         barra.setGravity(Gravity.CENTER_VERTICAL);
-        TextView atras = texto("←  Portapapeles", 17);
+        TextView atras = texto("Portapapeles", 17);
+        conIcono(atras, R.drawable.ic_atras);
         atras.setOnClickListener(v -> cerrar());
         barra.addView(atras, new LinearLayout.LayoutParams(0, -1, 1));
-        TextView mas = texto("＋", 24);
+        TextView mas = texto("", 24);
+        conIcono(mas, R.drawable.ic_mas);
         Barra.pulsable(mas);
         mas.setOnClickListener(v -> abrirEditor(0, 0));
         barra.addView(mas);
@@ -239,8 +249,9 @@ public class Portapapeles {
         contenido.setMinHeight(px(44));
         t.addView(contenido, new LinearLayout.LayoutParams(0, -2, 1));
         if (o.getBoolean("fijo")) {
-            TextView pin = texto("📌", 12);
-            pin.setPadding(0, 0, 0, 0);
+            ImageView pin = new ImageView(teclado);
+            pin.setImageDrawable(Temas.dibujo(
+                teclado, R.drawable.ic_pin, 0xFFFFFFFF, 18));
             t.addView(pin);
         }
         TextView puntos = texto("⋮", 20);
@@ -257,16 +268,20 @@ public class Portapapeles {
         int color = g.getInt("c");
         LinearLayout c = new LinearLayout(teclado);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(fondo(0xFF222329, color));
+        // toda la tarjeta del grupo con su color
+        c.setBackground(fondo(color, color));
+        int sobre = Color.luminance(color) > 0.35f
+            ? 0xFF000000 : 0xFFFFFFFF;
         c.setPadding(0, 0, 0, px(8));
         LinearLayout titulo = new LinearLayout(teclado);
         titulo.setGravity(Gravity.CENTER_VERTICAL);
         TextView nombre = texto("●  " + g.getString("n"), 15);
-        nombre.setTextColor(color);
+        nombre.setTextColor(sobre);
         nombre.setSingleLine(true);
         titulo.addView(nombre, new LinearLayout.LayoutParams(0, -2, 1));
         TextView puntos = texto("⋮", 20);
         Barra.pulsable(puntos);
+        puntos.setTextColor(sobre);
         puntos.setOnClickListener(v -> menuGrupo(v, id, color));
         titulo.addView(puntos);
         c.addView(titulo);
@@ -289,6 +304,13 @@ public class Portapapeles {
             int n = i;
             TextView t = texto(nombres[i], 15);
             t.setPadding(px(16), px(9), px(20), px(9));
+            if (nombres[i].startsWith("📋  ")) {
+                t.setText(nombres[i].substring(4));
+                conIcono(t, R.drawable.ic_portapapeles);
+            } else if (nombres[i].startsWith("📌  ")) {
+                t.setText(nombres[i].substring(4));
+                conIcono(t, R.drawable.ic_pin);
+            }
             t.setOnClickListener(v -> acciones[n].run());
             m.addView(t, new LinearLayout.LayoutParams(-1, -2));
         }

@@ -931,7 +931,8 @@ public class Temas {
                 BitmapFactory.decodeFile(foto.getPath(), o));
             muestra.setScaleType(ImageView.ScaleType.CENTER_CROP);
         } else {
-            muestra.setImageResource(android.R.drawable.ic_menu_gallery);
+            muestra.setImageDrawable(
+                dibujo(a, R.drawable.ic_imagen, letra, 48));
             muestra.setColorFilter(letra);
         }
         imagen.addView(muestra,

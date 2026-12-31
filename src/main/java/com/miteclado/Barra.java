@@ -68,9 +68,15 @@ public class Barra {
             v.setScaleType(ImageView.ScaleType.CENTER);
             return v;
         }
-        String s = id.equals("voz") ? "🎤" : id.equals("porta") ? "📋"
-            : id.equals("trad") ? "A文" : id.equals("ajustes") ? "⚙" : "👓";
-        return texto(s, 18);
+        int res = id.equals("voz") ? R.drawable.ic_emoji // micrófono
+            : id.equals("porta") ? R.drawable.ic_portapapeles
+            : id.equals("trad") ? R.drawable.ic_traducir
+            : id.equals("incognito") ? R.drawable.ic_incognito : 0;
+        if (res == 0) return texto("⚙", 18);
+        ImageView v = new ImageView(teclado);
+        v.setImageDrawable(Temas.dibujo(teclado, res, 0xFFFFFFFF, 24));
+        v.setScaleType(ImageView.ScaleType.CENTER);
+        return v;
     }
 
     private void llenarFila() {

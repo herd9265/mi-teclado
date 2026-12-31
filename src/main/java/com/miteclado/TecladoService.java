@@ -35,6 +35,8 @@ public class TecladoService extends InputMethodService {
     private ImageView fondo;
     private LinearLayout teclas;
     private boolean mayus = false;
+    boolean fijo = false; // mayúsculas fijas
+    private long ultimoMayus = 0;
     private boolean simbolos = false;
     private boolean emojis = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -103,6 +105,7 @@ public class TecladoService extends InputMethodService {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         mayus = false;
+        fijo = false;
         cargarFondo();
         pintar();
         autoMayus();
@@ -138,7 +141,7 @@ public class TecladoService extends InputMethodService {
     private int altoFila = 0;
 
     private void autoMayus() {
-        if (!opcion("mayus", true)) return;
+        if (fijo || !opcion("mayus", true)) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null || teclas == null || especial()) return;
         CharSequence antes = ic.getTextBeforeCursor(3, 0);
@@ -519,7 +522,18 @@ public class TecladoService extends InputMethodService {
 
     private void pulsar(String k, String texto) {
         if (k.equals("⇧")) {
-            mayus = !mayus;
+            long ahora = System.currentTimeMillis();
+            if (fijo) {
+                fijo = false;
+                mayus = false;
+                ultimoMayus = 0;
+            } else if (ahora - ultimoMayus < 400) {
+                fijo = true;
+                mayus = true;
+            } else {
+                mayus = !mayus;
+                ultimoMayus = ahora;
+            }
             pintar();
         } else if (k.equals("☺")) {
             emojis = true;
@@ -531,7 +545,8 @@ public class TecladoService extends InputMethodService {
         } else if (k.equals("↵")) {
             sendKeyChar('\n');
         } else {
-            if (mayus) {
+            ultimoMayus = 0;
+            if (mayus && !fijo) {
                 mayus = false;
                 pintar();
             }
