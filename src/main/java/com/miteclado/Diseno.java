@@ -34,16 +34,30 @@ public class Diseno {
         return altos[datos(c).getInt("alto", 1)];
     }
 
+    static final String[] NOMBRES = {"QWERTY (español)", "QWERTY", "AZERTY",
+        "QWERTZ", "QZERTY", "Colemak", "Dvorak"};
+
+    static final String[][] LETRAS_DE = {
+        {"q w e r t y u i o p", "a s d f g h j k l ñ", "z x c v b n m"},
+        {"q w e r t y u i o p", "a s d f g h j k l", "z x c v b n m"},
+        {"a z e r t y u i o p", "q s d f g h j k l m", "w x c v b n '"},
+        {"q w e r t z u i o p", "a s d f g h j k l", "y x c v b n m"},
+        {"q z e r t y u i o p", "a s d f g h j k l m", "w x c v b n"},
+        {"q w f p g j l u y '", "a r s t d h n e i o", "z x c v b k m"},
+        {"' p y f g c r l", "a o e u i d h t n s", "q j k x b m w v z"}};
+
     static String[] filas(Context c, boolean simbolos) {
         if (simbolos) {
             return new String[] {
                 simbolo(c, 0), simbolo(c, 1), simbolo(c, 2) + " ⌫",
                 "ABC , espacio . ↵"};
         }
+        int n = datos(c).getInt("disposicion", 0);
+        String[] elegida = LETRAS_DE[n >= 0 && n < LETRAS_DE.length ? n : 0];
         String[] letras = {
-            "q w e r t y u i o p",
-            "a s d f g h j k l ñ",
-            "⇧ z x c v b n m ⌫",
+            elegida[0],
+            elegida[1],
+            "⇧ " + elegida[2] + " ⌫",
             "123 , espacio . ↵"};
         if (!datos(c).getBoolean("numeros", false)) return letras;
         return new String[] {"1 2 3 4 5 6 7 8 9 0",

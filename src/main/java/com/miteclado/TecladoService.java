@@ -229,6 +229,10 @@ public class TecladoService extends InputMethodService {
         return f;
     }
 
+    void repintar() {
+        pintar();
+    }
+
     private void pintar() {
         // con texto muy grande el teclado nunca baja de "Grande"
         int base = Math.max(Diseno.alto(this),
@@ -237,6 +241,13 @@ public class TecladoService extends InputMethodService {
         int alto = dp(libre[0] > 0 ? libre[0]
             : base + (opcion("grande", false) ? 40 : 0));
         altoFila = alto / filas().length;
+        int modo = Ajustador.datos(this).getInt("modoTeclado", 0);
+        if (modo == 1) {
+            boolean izquierda =
+                Ajustador.datos(this).getBoolean("manoIzq", false);
+            libre[1] = izquierda ? 0 : 80;
+            libre[2] = izquierda ? 80 : 0;
+        }
         medir(Math.round(alto / getResources().getDisplayMetrics().density),
             libre[1], libre[2], libre[3]);
         fondo.getLayoutParams().height = alto;
@@ -251,12 +262,33 @@ public class TecladoService extends InputMethodService {
         for (String fila : filas()) {
             LinearLayout linea = new LinearLayout(this);
             teclas.addView(linea, new LinearLayout.LayoutParams(-1, 0, 1));
-            for (String k : fila.trim().split("\\s+")) {
+            String[] claves = fila.trim().split("\\s+");
+            boolean partido = modo == 2;
+            boolean conEspacio = fila.contains("espacio");
+            for (int i = 0; i < claves.length; i++) {
+                String k = claves[i];
                 if (k.isEmpty()) continue;
+                if (partido && !conEspacio && i == (claves.length + 1) / 2) {
+                    hueco(linea, 3);
+                }
+                if (partido && k.equals("espacio")) {
+                    // una barra espaciadora para cada pulgar
+                    linea.addView(tecla(k),
+                        new LinearLayout.LayoutParams(0, -1, 2));
+                    hueco(linea, 3);
+                    linea.addView(tecla(k),
+                        new LinearLayout.LayoutParams(0, -1, 2));
+                    continue;
+                }
                 linea.addView(tecla(k), new LinearLayout.LayoutParams(
                     0, -1, k.equals("espacio") ? 4 : 1));
             }
         }
+    }
+
+    private void hueco(LinearLayout linea, float peso) {
+        linea.addView(new TextView(this),
+            new LinearLayout.LayoutParams(0, -1, peso));
     }
 
     private String atajo(String k) {
