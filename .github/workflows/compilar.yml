@@ -25,6 +25,7 @@ jobs:
           echo "$FIRMA" | tr -d ' \r\n' | base64 -d > ~/.android/debug.keystore
       - run: |
           mkdir -p src/main/assets
+          cp src/main/emojis_es.txt src/main/assets/
           for i in es en pt_br fr it de nl ca sv no da fi pl cs ro hu tr id; do
             curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$i/${i}_50k.txt -o src/main/assets/$i.txt || echo "Sin diccionario: $i"
           done
