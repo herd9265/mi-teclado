@@ -176,7 +176,8 @@ public class TecladoExtras extends TecladoCorrector {
             TextView t = (TextView) v;
             String nombre = null;
             switch (t.getText().toString()) {
-                case "⇧": nombre = fijo ? "ic_mayus_fijo" : "ic_mayus"; break;
+                case "⇧": nombre = fijo ? "ic_mayus_fijo"
+                    : mayus ? "ic_mayus_normal" : "ic_mayus"; break;
                 case "⌫": nombre = "ic_borrar"; break;
                 case "↵": nombre = "ic_enter"; break;
                 case "☺": nombre = "ic_voz"; break;

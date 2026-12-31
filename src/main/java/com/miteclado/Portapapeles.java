@@ -1,5 +1,8 @@
 package com.miteclado;
 
+import java.text.Normalizer;
+import android.widget.HorizontalScrollView;
+import android.text.TextUtils;
 import android.widget.ImageView;
 import android.graphics.Color;
 import android.content.Context;
@@ -42,7 +45,30 @@ public class Portapapeles {
 
     // ---------- datos ----------
 
+    private static final long VIDA = 60 * 60 * 1000;
+
     private static JSONObject leer(Context c) {
+        JSONObject d = cargar(c);
+        try {
+            JSONArray items = d.getJSONArray("items");
+            long ahora = System.currentTimeMillis();
+            for (int i = items.length() - 1; i >= 0; i--) {
+                JSONObject o = items.getJSONObject(i);
+                if (o.getBoolean("fijo") || o.getInt("g") != 0
+                        || !o.has("h")) {
+                    o.put("h", ahora);
+                } else if (ahora - o.getLong("h") >= VIDA) {
+                    items.remove(i);
+                }
+            }
+            guardar(c, d);
+        } catch (Exception e) {
+            android.util.Log.w("PressKey", "no se pudo limpiar", e);
+        }
+        return d;
+    }
+
+    private static JSONObject cargar(Context c) {
         SharedPreferences p = c.getSharedPreferences("copiados", 0);
         try {
             String s = p.getString("d", null);
@@ -67,7 +93,8 @@ public class Portapapeles {
     }
 
     private static JSONObject item(String t) throws Exception {
-        return new JSONObject().put("t", t).put("fijo", false).put("g", 0);
+        return new JSONObject().put("t", t).put("fijo", false).put("g", 0)
+            .put("h", System.currentTimeMillis());
     }
 
     private static void guardar(Context c, JSONObject d) {
@@ -88,6 +115,7 @@ public class Portapapeles {
                     break;
                 }
             }
+            nuevo.put("h", System.currentTimeMillis());
             JSONArray items = new JSONArray().put(nuevo);
             int sueltos = 0;
             for (int i = 0; i < viejos.length(); i++) {
@@ -167,8 +195,13 @@ public class Portapapeles {
         conIcono(atras, R.drawable.ic_atras);
         atras.setOnClickListener(v -> cerrar());
         barra.addView(atras, new LinearLayout.LayoutParams(0, -1, 1));
+        TextView lupa = texto("", 24);
+        conIcono(lupa, R.drawable.ic_buscar);
+        Barra.pulsable(lupa);
+        lupa.setOnClickListener(v -> abrirBuscador());
+        barra.addView(lupa);
         TextView mas = texto("", 24);
-        conIcono(mas, R.drawable.ic_mas);
+        conIcono(mas, R.drawable.ic_suma);
         Barra.pulsable(mas);
         mas.setOnClickListener(v -> abrirEditor(0, 0));
         barra.addView(mas);
@@ -310,6 +343,18 @@ public class Portapapeles {
             } else if (nombres[i].startsWith("📌  ")) {
                 t.setText(nombres[i].substring(4));
                 conIcono(t, R.drawable.ic_pin);
+            } else if (nombres[i].startsWith("🗑  ")) {
+                t.setText(nombres[i].substring(4));
+                conIcono(t, R.drawable.ic_papelera);
+            } else if (nombres[i].startsWith("＋  ")) {
+                t.setText(nombres[i].substring(3));
+                conIcono(t, R.drawable.ic_suma);
+            } else if (nombres[i].startsWith("🎨  ")) {
+                t.setText(nombres[i].substring(4));
+                Iconos paleta = new Iconos(2, 0xFFFFFFFF, px(20));
+                paleta.setBounds(0, 0, px(20), px(20));
+                t.setCompoundDrawables(paleta, null, null, null);
+                t.setCompoundDrawablePadding(px(10));
             }
             t.setOnClickListener(v -> acciones[n].run());
             m.addView(t, new LinearLayout.LayoutParams(-1, -2));
@@ -455,6 +500,128 @@ public class Portapapeles {
                 else o.put("g", 0);
             }
         });
+    }
+
+    // ---------- buscar ----------
+
+    // el teclado queda libre para escribir lo que se busca
+    private void abrirBuscador() {
+        cerrarEditor();
+        StringBuilder busca = new StringBuilder();
+        FrameLayout capa = (FrameLayout) raiz.getParent();
+        View arriba = ((LinearLayout) teclado.base()).getChildAt(0);
+        teclado.mostrarHerramientas();
+        capaMenu.setVisibility(View.GONE);
+        raiz.setVisibility(View.GONE);
+
+        LinearLayout e = new LinearLayout(teclado);
+        e.setOrientation(LinearLayout.VERTICAL);
+        e.setBackgroundColor(0xFF1B1D22);
+        e.setClickable(true);
+        LinearLayout uno = new LinearLayout(teclado);
+        uno.setGravity(Gravity.CENTER_VERTICAL);
+        TextView salir = texto("✕", 18);
+        salir.setOnClickListener(v -> {
+            cerrarEditor();
+            raiz.setVisibility(View.VISIBLE);
+            pintar(false);
+        });
+        uno.addView(salir);
+        TextView campo = texto("", 16);
+        campo.setSingleLine(true);
+        campo.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
+        conIcono(campo, R.drawable.ic_buscar);
+        uno.addView(campo, new LinearLayout.LayoutParams(0, px(34), 1));
+        e.addView(uno, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        HorizontalScrollView rollo = new HorizontalScrollView(teclado);
+        LinearLayout fila = new LinearLayout(teclado);
+        rollo.addView(fila);
+        e.addView(rollo, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        Runnable filtrar = () -> {
+            campo.setText(busca + "|");
+            fila.removeAllViews();
+            try {
+                JSONArray items = leer(teclado).getJSONArray("items");
+                String q = simple(busca.toString());
+                for (int i = 0; i < items.length(); i++) {
+                    String s = items.getJSONObject(i).getString("t");
+                    if (!simple(s).contains(q)) continue;
+                    TextView r = texto(s.replace('\n', ' '), 14);
+                    r.setSingleLine(true);
+                    r.setEllipsize(TextUtils.TruncateAt.END);
+                    r.setMaxWidth(px(200));
+                    r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
+                    r.setOnClickListener(v -> {
+                        cerrar(); // primero se suelta el buscador
+                        pegar(s);
+                    });
+                    LinearLayout.LayoutParams p =
+                        new LinearLayout.LayoutParams(-2, -1);
+                    p.setMargins(px(4), px(3), px(2), px(3));
+                    fila.addView(r, p);
+                }
+                if (fila.getChildCount() == 0) {
+                    fila.addView(texto("Sin resultados", 14));
+                }
+            } catch (Exception ex) {
+                fila.addView(texto("No se pudo leer", 14));
+            }
+        };
+        filtrar.run();
+
+        escribiendo = new InputConnectionWrapper(
+                new BaseInputConnection(campo, false), true) {
+            @Override
+            public boolean commitText(CharSequence t, int pos) {
+                busca.append(t);
+                filtrar.run();
+                return true;
+            }
+
+            @Override
+            public boolean sendKeyEvent(KeyEvent k) {
+                if (k.getAction() == KeyEvent.ACTION_DOWN
+                        && k.getKeyCode() == KeyEvent.KEYCODE_DEL
+                        && busca.length() > 0) {
+                    busca.setLength(busca.offsetByCodePoints(
+                        busca.length(), -1));
+                    filtrar.run();
+                }
+                return true;
+            }
+
+            @Override
+            public boolean deleteSurroundingText(int antes, int despues) {
+                busca.setLength(Math.max(0, busca.length() - antes));
+                filtrar.run();
+                return true;
+            }
+
+            @Override
+            public CharSequence getTextBeforeCursor(int n, int f) {
+                return busca.toString();
+            }
+
+            @Override
+            public CharSequence getSelectedText(int f) {
+                return null;
+            }
+        };
+
+        editor = e;
+        capa.addView(e, new FrameLayout.LayoutParams(-1,
+            Math.max(arriba.getHeight(), px(82)), Gravity.TOP));
+        e.setAlpha(0f);
+        e.setTranslationY(px(30));
+        e.animate().alpha(1f).translationY(0).setDuration(220);
+    }
+
+    // sin mayúsculas ni tildes, para comparar
+    private static String simple(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "").toLowerCase();
     }
 
     // ---------- crear o editar un grupo ----------

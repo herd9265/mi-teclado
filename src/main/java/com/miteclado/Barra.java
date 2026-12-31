@@ -71,8 +71,8 @@ public class Barra {
         int res = id.equals("voz") ? R.drawable.ic_emoji // micrófono
             : id.equals("porta") ? R.drawable.ic_portapapeles
             : id.equals("trad") ? R.drawable.ic_traducir
-            : id.equals("incognito") ? R.drawable.ic_incognito : 0;
-        if (res == 0) return texto("⚙", 18);
+            : id.equals("incognito") ? R.drawable.ic_incognito
+            : R.drawable.ic_ajustes;
         ImageView v = new ImageView(teclado);
         v.setImageDrawable(Temas.dibujo(teclado, res, 0xFFFFFFFF, 24));
         v.setScaleType(ImageView.ScaleType.CENTER);

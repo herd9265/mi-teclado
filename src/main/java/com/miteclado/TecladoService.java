@@ -34,7 +34,7 @@ public class TecladoService extends InputMethodService {
 
     private ImageView fondo;
     private LinearLayout teclas;
-    private boolean mayus = false;
+    boolean mayus = false;
     boolean fijo = false; // mayúsculas fijas
     private long ultimoMayus = 0;
     private boolean simbolos = false;
