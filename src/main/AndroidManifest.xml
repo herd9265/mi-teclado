@@ -9,7 +9,9 @@
         </intent>
     </queries>
 
-    <application android:label="Press key">
+    <application
+        android:label="Press key"
+        android:icon="@drawable/ic_app">
 
         <activity
             android:name=".Ajustes"
