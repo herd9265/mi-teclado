@@ -143,13 +143,58 @@ public class TecladoCorrector extends TecladoService {
         return cuentas.getOrDefault(p, 0);
     }
 
-    private String corregir(String escrita) {
+    // sin tilde no son palabras en español: se corrigen siempre
+    private static final String SIEMPRE = " aca mia jesus oir paris maria "
+        + "america lider eramos angel angeles futbol frances ibamos estomago "
+        + "vamonos dejenme muevanse manten cuidate apurate disculpame traeme "
+        + "subtitulos africa via leon dragon reir beisbol berlin dolar jose "
+        + "tambien ";
+    private static final String PREGUNTAS =
+        " que como donde cuando cual quien cuanto cuantos ";
+
+    private boolean pregunta(CharSequence antes, String palabra) {
+        String s = antes.toString();
+        return s.substring(0, s.length() - palabra.length()).endsWith("¿");
+    }
+
+    // teclas pegadas en el teclado: el error más común al escribir rápido
+    private boolean vecinas(char a, char b) {
+        String[] filas = Diseno.LETRAS_DE[Math.max(0, Math.min(
+            Diseno.LETRAS_DE.length - 1, Ajustador.datos(this)
+                .getInt("disposicion", 0)))];
+        float[] corre = {0f, 0.3f, 1.3f};
+        float ax = -9, bx = -9;
+        int ay = -9, by = -9;
+        for (int f = 0; f < filas.length; f++) {
+            String[] k = filas[f].split(" ");
+            for (int i = 0; i < k.length; i++) {
+                if (k[i].charAt(0) == a) { ax = i + corre[f]; ay = f; }
+                if (k[i].charAt(0) == b) { bx = i + corre[f]; by = f; }
+            }
+        }
+        return Math.abs(ay - by) <= 1 && Math.abs(ax - bx) <= 1.3f;
+    }
+
+    private String corregir(String escrita, boolean enPregunta) {
         String p = escrita.toLowerCase();
-        if (!listo || p.isEmpty() || memoria().contains(p)) return p;
+        // "=" marca las palabras que tú decidiste dejar así
+        if (!listo || p.isEmpty() || memoria().contains("=" + p)) return p;
+        boolean es = cargado.equals("es");
         String conAcento = acentos.get(plano(p));
-        if (conAcento != null && !conAcento.equals(p)
-                && cuenta(conAcento) > 10L * cuenta(p)) return conAcento;
-        if (p.length() < 3 || cuenta(p) >= 20) return p;
+        if (conAcento != null && !conAcento.equals(p)) {
+            if (es && (SIEMPRE.contains(" " + p + " ")
+                    || enPregunta && PREGUNTAS.contains(" " + p + " "))) {
+                return conAcento;
+            }
+            if (cuenta(conAcento) > 10L * cuenta(p)) return conAcento;
+        }
+        if (es && cuenta(p) == 0 && p.length() > 4
+                && (p.endsWith("cion") || p.endsWith("sion"))) {
+            return p.substring(0, p.length() - 2) + "ón";
+        }
+        if (memoria().contains(p) || p.length() < 3 || cuenta(p) >= 20) {
+            return p;
+        }
         String abc = "abcdefghijklmnopqrstuvwxyz";
         for (char c : "ñáéíóúàèìòùâêîôûäëïöüãõçåøæßąćęłńśżźčěřšžășțğış"
                 .toCharArray()) {
@@ -158,7 +203,7 @@ public class TecladoCorrector extends TecladoService {
                         String.valueOf(c)).charAt(0))) != null) abc += c;
         }
         String mejor = p;
-        int max = 50;
+        long max = 0;
         for (int i = 0; i <= p.length(); i++) {
             String a = p.substring(0, i), b = p.substring(i);
             ArrayList<String> ideas = new ArrayList<>();
@@ -171,8 +216,16 @@ public class TecladoCorrector extends TecladoService {
                 if (!b.isEmpty()) ideas.add(a + c + b.substring(1));
             }
             for (String idea : ideas) {
-                if (cuenta(idea) > max) {
-                    max = cuenta(idea);
+                int n = cuenta(idea);
+                if (n <= 50) continue;
+                long puntos = n;
+                if (i < p.length() && idea.length() == p.length()) {
+                    char puesta = plano(idea.substring(i, i + 1)).charAt(0);
+                    if (puesta == p.charAt(i)) puntos *= 10; // solo tilde
+                    else if (vecinas(p.charAt(i), puesta)) puntos *= 5;
+                }
+                if (puntos > max) {
+                    max = puntos;
                     mejor = idea;
                 }
             }
@@ -205,8 +258,32 @@ public class TecladoCorrector extends TecladoService {
         InputConnection base = super.getCurrentInputConnection();
         if (base == null) return null;
         return new InputConnectionWrapper(base, true) {
+            private void cerrarPalabra() {
+                if (sinCorregir() || !opcion("auto", true)) return;
+                CharSequence antes = super.getTextBeforeCursor(60, 0);
+                String palabra = ultima(antes);
+                if (palabra.isEmpty()) return;
+                String nueva = comoEscribio(palabra,
+                    corregir(palabra, pregunta(antes, palabra)));
+                if (!nueva.equalsIgnoreCase(palabra)) {
+                    super.deleteSurroundingText(palabra.length(), 0);
+                    super.commitText(nueva, 1);
+                }
+                original = null;
+            }
+
+            @Override
+            public boolean performEditorAction(int accion) {
+                cerrarPalabra();
+                return super.performEditorAction(accion);
+            }
+
             @Override
             public boolean sendKeyEvent(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                        && e.getAction() == KeyEvent.ACTION_DOWN) {
+                    cerrarPalabra();
+                }
                 if (e.getKeyCode() == KeyEvent.KEYCODE_DEL
                         && e.getAction() == KeyEvent.ACTION_DOWN
                         && original != null && opcion("deshacer", true)) {
@@ -216,7 +293,8 @@ public class TecladoCorrector extends TecladoService {
                         String vieja = original;
                         original = null;
                         memoria().edit()
-                            .putInt(vieja.toLowerCase(), 1).apply();
+                            .putInt(vieja.toLowerCase(), 1)
+                            .putInt("=" + vieja.toLowerCase(), 1).apply();
                         super.deleteSurroundingText(corregida.length(), 0);
                         super.commitText(vieja + corregida.substring(
                             corregida.length() - 1), 1);
@@ -236,7 +314,8 @@ public class TecladoCorrector extends TecladoService {
                     String palabra = ultima(antes);
                     if (!palabra.isEmpty()) {
                         String nueva = opcion("auto", true)
-                            ? comoEscribio(palabra, corregir(palabra))
+                            ? comoEscribio(palabra, corregir(
+                                palabra, pregunta(antes, palabra)))
                             : palabra;
                         String escrita = palabra.toLowerCase();
                         if (s.equals(" ") && opcion("prediccion", false)
@@ -318,6 +397,7 @@ public class TecladoCorrector extends TecladoService {
         LinkedHashSet<String> ideas = new LinkedHashSet<>();
         CharSequence antes = ic.getTextBeforeCursor(60, 0);
         String palabra = ultima(antes);
+        String verde = null;
         if (!privado() && antes != null) {
             if (original != null && antes.toString().endsWith(corregida)) {
                 ideas.add("↶ " + original);
@@ -325,6 +405,21 @@ public class TecladoCorrector extends TecladoService {
             if (!palabra.isEmpty()) {
                 String p = plano(palabra.toLowerCase());
                 ideas.add(comoEscribio(palabra, palabra.toLowerCase()));
+                if (listo) {
+                    String fix = corregir(palabra,
+                        pregunta(antes, palabra));
+                    if (!fix.equalsIgnoreCase(palabra)) {
+                        ideas.add(comoEscribio(palabra, fix));
+                        if (opcion("auto", true) && !sinCorregir()) {
+                            verde = comoEscribio(palabra, fix);
+                        }
+                    }
+                    // la versión con tilde queda a un toque
+                    String tilde = acentos.get(p);
+                    if (tilde != null) {
+                        ideas.add(comoEscribio(palabra, tilde));
+                    }
+                }
                 for (String s : memoria().getAll().keySet()) {
                     if (ideas.size() < 3 && !s.startsWith(">")
                             && plano(s).startsWith(p)) {
@@ -349,6 +444,8 @@ public class TecladoCorrector extends TecladoService {
         Object[] lista = ideas.toArray();
         for (int i = 0; i < 3; i++) {
             huecos[i].setText(i < lista.length ? (String) lista[i] : "");
+            huecos[i].setTextColor(i < lista.length && lista[i].equals(verde)
+                ? 0xFF00D690 : 0xFFFFFFFF);
         }
     }
 
@@ -358,7 +455,8 @@ public class TecladoCorrector extends TecladoService {
         if (ic == null || s.isEmpty()) return;
         if (s.startsWith("↶ ")) {
             String vieja = original;
-            memoria().edit().putInt(vieja.toLowerCase(), 1).apply();
+            memoria().edit().putInt(vieja.toLowerCase(), 1)
+                .putInt("=" + vieja.toLowerCase(), 1).apply();
             String fin = corregida.substring(corregida.length() - 1);
             ic.deleteSurroundingText(corregida.length(), 0);
             original = null;
@@ -367,7 +465,8 @@ public class TecladoCorrector extends TecladoService {
             CharSequence antes = ic.getTextBeforeCursor(60, 0);
             String palabra = ultima(antes);
             if (s.equalsIgnoreCase(palabra) && !Barra.incognito(this)) {
-                memoria().edit().putInt(s.toLowerCase(), 1).apply();
+                memoria().edit().putInt(s.toLowerCase(), 1)
+                    .putInt("=" + s.toLowerCase(), 1).apply();
             }
             ic.deleteSurroundingText(palabra.length(), 0);
             ic.commitText(s + " ", 1);

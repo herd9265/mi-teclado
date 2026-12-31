@@ -230,6 +230,7 @@ public class Barra {
 
     private void llenar() {
         menu.removeAllViews();
+        menu.setPadding(px(3), 0, px(3), 0);
         TextView organizar = texto("Organizar elementos", 14);
         organizar.setBackground(redondo(0xFF2A2C33));
         organizar.setPadding(px(18), px(7), px(18), px(7));
@@ -272,8 +273,8 @@ public class Barra {
 
     private LinearLayout.LayoutParams margen() {
         LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(0, px(70), 1);
-        p.setMargins(px(6), px(10), px(6), 0);
+            new LinearLayout.LayoutParams(0, px(72), 1);
+        p.setMargins(px(3), px(6), px(3), 0);
         return p;
     }
 

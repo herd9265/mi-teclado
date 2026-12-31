@@ -37,6 +37,7 @@ public class Portapapeles {
     private FrameLayout raiz, capaMenu;
     private LinearLayout cuerpo;
     private View editor;
+    private boolean menuNegro;
 
     Portapapeles(TecladoExtras teclado) {
         this.teclado = teclado;
@@ -287,10 +288,19 @@ public class Portapapeles {
                 teclado, R.drawable.ic_pin, 0xFFFFFFFF, 18));
             t.addView(pin);
         }
-        TextView puntos = texto("⋮", 20);
-        Barra.pulsable(puntos);
-        puntos.setOnClickListener(v -> menuItem(v, s));
-        t.addView(puntos);
+        if (o.getInt("g") == 0) {
+            TextView puntos = texto("⋮", 20);
+            Barra.pulsable(puntos);
+            puntos.setOnClickListener(v -> menuItem(v, s));
+            t.addView(puntos);
+        } else {
+            t.setPadding(0, 0, px(8), 0);
+            t.setOnLongClickListener(v -> {
+                menuNegro = true;
+                menuItem(v, s);
+                return true;
+            });
+        }
         Barra.pulsable(t);
         t.setOnClickListener(v -> pegar(s));
         return t;
@@ -331,7 +341,10 @@ public class Portapapeles {
         capaMenu.removeAllViews();
         LinearLayout m = new LinearLayout(teclado);
         m.setOrientation(LinearLayout.VERTICAL);
-        m.setBackground(fondo(0xFF34363F, 0xFF555866));
+        m.setBackground(menuNegro ? fondo(0xFF000000, 0xFF333333)
+            : fondo(0xFF34363F, 0xFF555866));
+        int corrido = menuNegro ? ancla.getWidth() : 0;
+        menuNegro = false;
         m.setElevation(px(8));
         for (int i = 0; i < nombres.length; i++) {
             int n = i;
@@ -369,7 +382,7 @@ public class Portapapeles {
         capaMenu.setVisibility(View.VISIBLE);
         rollo.setAlpha(0f);
         rollo.post(() -> {
-            float x = Math.max(px(4), a[0] - base[0] - rollo.getWidth());
+            float x = Math.max(px(4), a[0] - base[0] + corrido - rollo.getWidth());
             float y = Math.max(px(4), Math.min(a[1] - base[1],
                 raiz.getHeight() - rollo.getHeight() - px(4)));
             rollo.setX(x);

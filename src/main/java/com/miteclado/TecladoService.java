@@ -42,12 +42,40 @@ public class TecladoService extends InputMethodService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences.OnSharedPreferenceChangeListener alCambiar;
 
+    private int repetidos = 0;
     private final Runnable borrar = new Runnable() {
         public void run() {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-            handler.postDelayed(this, 60);
+            // si se sigue presionando, borra palabra por palabra
+            InputConnection ic = getCurrentInputConnection();
+            CharSequence antes = ++repetidos > 20 && ic != null
+                ? ic.getTextBeforeCursor(40, 0) : null;
+            if (antes != null && antes.length() > 0) {
+                int i = antes.length();
+                while (i > 0 && antes.charAt(i - 1) == ' ') i--;
+                while (i > 0 && antes.charAt(i - 1) != ' ') i--;
+                ic.deleteSurroundingText(antes.length() - i, 0);
+                handler.postDelayed(this, 180);
+            } else {
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                handler.postDelayed(this, 50);
+            }
         }
     };
+
+    // al escribir rápido: la letra anterior entra al tocar la siguiente
+    private Runnable pendiente;
+    private int pulsadas = 0;
+    private boolean porPintar = false;
+
+    // no rehace las teclas mientras haya un dedo sobre alguna
+    private void refrescar() {
+        if (pulsadas > 0) porPintar = true;
+        else pintar();
+    }
+
+    private String conCaja(String k) {
+        return mayus && k.length() == 1 ? k.toUpperCase() : k;
+    }
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -151,7 +179,7 @@ public class TecladoService extends InputMethodService {
             || s.matches("(?s).*[.!?] +");
         if (toca != mayus) {
             mayus = toca;
-            pintar();
+            refrescar();
         }
     }
 
@@ -255,6 +283,9 @@ public class TecladoService extends InputMethodService {
         fondo.requestLayout();
         teclas.requestLayout();
         teclas.removeAllViews();
+        pulsadas = 0;
+        porPintar = false;
+        pendiente = null;
         fondo.setImageAlpha(getSharedPreferences("diseno", 0)
             .getInt("opacidadImagen", 100) * 255 / 100);
         ((View) teclas.getParent()).setBackgroundColor(
@@ -396,6 +427,26 @@ public class TecladoService extends InputMethodService {
             private TextView[] opciones;
             private int elegida;
             private int izquierda;
+            private boolean hecho;
+            private Runnable mio;
+
+            private void soltar(View v, boolean escribirLo, boolean arriba) {
+                v.animate().scaleX(1f).scaleY(1f)
+                    .alpha(1f).setDuration(90);
+                handler.removeCallbacks(largo);
+                cerrar();
+                if (!escribirLo) return;
+                if (opciones != null) {
+                    pulsar(SIGNOS[elegida], SIGNOS[elegida]);
+                } else if (larga != null) {
+                    pulsar(larga, larga);
+                } else if (tilde != null && arriba) {
+                    pulsar(k, mayus && !otra.equals("ß")
+                        ? otra.toUpperCase() : otra);
+                } else {
+                    pulsar(k, conCaja(k));
+                }
+            }
 
             private final Runnable largo = new Runnable() {
                 public void run() {
@@ -450,6 +501,20 @@ public class TecladoService extends InputMethodService {
             public boolean onTouch(View v, MotionEvent e) {
                 int accion = e.getAction();
                 if (accion == MotionEvent.ACTION_DOWN) {
+                    pulsadas++;
+                    if (pendiente != null) {
+                        Runnable antes = pendiente;
+                        pendiente = null;
+                        antes.run();
+                    }
+                    hecho = false;
+                    if (conGlobo || k.equals("espacio")) {
+                        mio = () -> {
+                            hecho = true;
+                            soltar(v, true, false);
+                        };
+                        pendiente = mio;
+                    }
                     larga = null;
                     opciones = null;
                     inicioY = e.getY();
@@ -458,7 +523,7 @@ public class TecladoService extends InputMethodService {
                     if (conGlobo && anim != 1) {
                         int[] pos = new int[2];
                         v.getLocationInWindow(pos);
-                        ventana = globo(v, burbuja(texto),
+                        ventana = globo(v, burbuja(conCaja(k)),
                             v.getWidth(), pos[0]);
                     }
                     if (anim != 0 || !conGlobo) {
@@ -466,6 +531,7 @@ public class TecladoService extends InputMethodService {
                             .alpha(0.6f).setDuration(50);
                     }
                     if (k.equals("⌫")) {
+                        repetidos = 0;
                         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
                         handler.postDelayed(borrar, 400);
                     } else if (atajo != null) {
@@ -490,24 +556,16 @@ public class TecladoService extends InputMethodService {
                     }
                 } else if (accion == MotionEvent.ACTION_UP
                         || accion == MotionEvent.ACTION_CANCEL) {
-                    v.animate().scaleX(1f).scaleY(1f)
-                        .alpha(1f).setDuration(120);
-                    handler.removeCallbacks(largo);
-                    cerrar();
+                    pulsadas = Math.max(0, pulsadas - 1);
+                    if (pendiente == mio) pendiente = null;
+                    boolean arriba = inicioY - e.getY() > dp(20);
                     if (k.equals("⌫")) {
                         handler.removeCallbacks(borrar);
-                    } else if (accion == MotionEvent.ACTION_UP) {
-                        if (opciones != null) {
-                            pulsar(SIGNOS[elegida], SIGNOS[elegida]);
-                        } else if (larga != null) {
-                            pulsar(larga, larga);
-                        } else if (tilde != null
-                                && inicioY - e.getY() > dp(20)) {
-                            pulsar(k, tilde);
-                        } else {
-                            pulsar(k, texto);
-                        }
+                        soltar(v, false, false);
+                    } else if (!hecho) {
+                        soltar(v, accion == MotionEvent.ACTION_UP, arriba);
                     }
+                    if (porPintar && pulsadas == 0) pintar();
                 }
                 return true;
             }
@@ -580,7 +638,7 @@ public class TecladoService extends InputMethodService {
             ultimoMayus = 0;
             if (mayus && !fijo) {
                 mayus = false;
-                pintar();
+                refrescar();
             }
             escribir(k.equals("espacio") ? " " : texto);
         }
