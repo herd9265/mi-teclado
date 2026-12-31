@@ -46,10 +46,17 @@ public class Diseno {
         {"q w f p g j l u y '", "a r s t d h n e i o", "z x c v b k m"},
         {"' p y f g c r l", "a o e u i d h t n s", "q j k x b m w v z"}};
 
+    static final String[] SIMBOLOS2 = {
+        "£ € ¥ ¢ © ® ™ ~ ¿",
+        "⇥ [ ] { } < > ^ ¡",
+        "123 ` ; ÷ \\ | ¦ ¬ ⌫",
+        "ABC espacio × § ¶ ° ↵"};
+
     static String[] filas(Context c, boolean simbolos) {
         if (simbolos) {
             return new String[] {
-                simbolo(c, 0), simbolo(c, 1), simbolo(c, 2) + " ⌫",
+                simbolo(c, 0), simbolo(c, 1),
+                "{&= " + simbolo(c, 2) + " ⌫",
                 "ABC , espacio . ↵"};
         }
         int n = datos(c).getInt("disposicion", 0);

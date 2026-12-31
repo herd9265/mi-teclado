@@ -556,33 +556,63 @@ public class Portapapeles {
         e.setClickable(true);
         LinearLayout uno = new LinearLayout(teclado);
         uno.setGravity(Gravity.CENTER_VERTICAL);
-        TextView salir = texto("✕", 18);
+        boolean deEmojis = tamano >= 20;
+        TextView salir = texto(deEmojis ? "" : "✕", 18);
+        if (deEmojis) conIcono(salir, R.drawable.ic_atras);
         salir.setOnClickListener(v -> {
             cerrar();
             alSalir.run();
         });
-        uno.addView(salir);
         TextView campo = texto("", 16);
         campo.setSingleLine(true);
         campo.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
         conIcono(campo, R.drawable.ic_buscar);
-        uno.addView(campo, new LinearLayout.LayoutParams(0, px(34), 1));
-        e.addView(uno, new LinearLayout.LayoutParams(-1, 0, 1));
-
+        TextView borrarTodo = texto("✕", 14);
+        TextView seguir = texto("→", 18);
         HorizontalScrollView rollo = new HorizontalScrollView(teclado);
         LinearLayout fila = new LinearLayout(teclado);
         rollo.addView(fila);
-        e.addView(rollo, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (deEmojis) {
+            // arriba: volver y resultados; abajo: la barra de búsqueda
+            LinearLayout resultados = new LinearLayout(teclado);
+            resultados.addView(salir, -2, -1);
+            resultados.addView(rollo,
+                new LinearLayout.LayoutParams(0, -1, 1));
+            e.addView(resultados, new LinearLayout.LayoutParams(-1, 0, 1));
+            campo.setBackground(null);
+            uno.setBackground(fondo(0xFF2A2C33, 0));
+            uno.addView(campo,
+                new LinearLayout.LayoutParams(0, px(34), 1));
+            uno.addView(borrarTodo);
+            LinearLayout abajo = new LinearLayout(teclado);
+            abajo.setGravity(Gravity.CENTER_VERTICAL);
+            abajo.setPadding(px(8), 0, px(4), 0);
+            abajo.addView(uno,
+                new LinearLayout.LayoutParams(0, px(36), 1));
+            abajo.addView(seguir);
+            e.addView(abajo, new LinearLayout.LayoutParams(-1, 0, 1));
+            seguir.setOnClickListener(v -> cerrar()); // vuelve a las letras
+        } else {
+            uno.addView(salir);
+            uno.addView(campo,
+                new LinearLayout.LayoutParams(0, px(34), 1));
+            e.addView(uno, new LinearLayout.LayoutParams(-1, 0, 1));
+            e.addView(rollo, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
 
         Runnable filtrar = () -> {
-            campo.setText(busca + "|");
+            boolean vacio = busca.length() == 0;
+            campo.setText(vacio && deEmojis ? "Buscar emojis" : busca + "|");
+            borrarTodo.setVisibility(vacio ? View.GONE : View.VISIBLE);
             fila.removeAllViews();
             for (String s : fuente.apply(simple(busca.toString()))) {
                 TextView r = texto(s.replace('\n', ' '), tamano);
                 r.setSingleLine(true);
                 r.setEllipsize(TextUtils.TruncateAt.END);
                 r.setMaxWidth(px(200));
-                r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
+                if (!deEmojis) {
+                    r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
+                }
                 r.setOnClickListener(v -> alElegir.accept(s));
                 LinearLayout.LayoutParams p =
                     new LinearLayout.LayoutParams(-2, -1);
@@ -590,9 +620,13 @@ public class Portapapeles {
                 fila.addView(r, p);
             }
             if (fila.getChildCount() == 0) {
-                fila.addView(texto("Sin resultados", 14));
+                fila.addView(texto("No hay resultados", 14));
             }
         };
+        borrarTodo.setOnClickListener(v -> {
+            busca.setLength(0);
+            filtrar.run();
+        });
         filtrar.run();
 
         escribiendo = new InputConnectionWrapper(

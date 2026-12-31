@@ -152,10 +152,14 @@ public class TecladoExtras extends TecladoCorrector {
 
     private void abrirBusquedaEmojis() {
         panelEmojis.setVisibility(View.GONE);
-        porta.abrirBuscador(this::buscarEmojis, 24, emoji -> {
-            porta.cerrar();
+        porta.abrirBuscador(
+                q -> q.isEmpty() ? recientes() : buscarEmojis(q), 24,
+                emoji -> {
+            // va a la app y el buscador sigue abierto
+            InputConnection buscador = porta.escribiendo;
+            porta.escribiendo = null;
             usar(emoji);
-            abrirEmojis();
+            porta.escribiendo = buscador;
         }, this::abrirEmojis);
     }
 
@@ -185,14 +189,18 @@ public class TecladoExtras extends TecladoCorrector {
     private final IconoEmoji[] pestanas = new IconoEmoji[9];
     private final View[] rayas = new View[9];
     private PopupWindow globoTonos;
+    private boolean soloRecientes;
 
     // una sola lista para deslizar; cada categoría empieza en fila nueva
-    private void llenarRejilla() {
+    private void llenarRejilla(boolean solo) {
+        soloRecientes = solo;
         todosEmojis.clear();
         for (int n = 0; n < 9; n++) {
             inicio[n] = todosEmojis.size();
-            if (n == 0) {
-                todosEmojis.addAll(recientes());
+            if (solo) {
+                if (n == 0) todosEmojis.addAll(recientes());
+            } else if (n == 0) {
+                continue;
             } else if (n == 1) { // caras y personas juntas
                 for (int g = 0; g < 2 && g < grupos.size(); g++) {
                     todosEmojis.addAll(grupos.get(g));
@@ -210,6 +218,13 @@ public class TecladoExtras extends TecladoCorrector {
             pestanas[i].elegir(i == n);
             rayas[i].setVisibility(i == n ? View.VISIBLE : View.INVISIBLE);
         }
+    }
+
+    // el reloj muestra solo los recientes; los demás, la lista completa
+    private void irA(int n) {
+        llenarRejilla(n == 0);
+        rejilla.setSelection(inicio[n]);
+        marcar(n);
     }
 
     private static String sinColor(String e) {
@@ -275,10 +290,7 @@ public class TecladoExtras extends TecladoCorrector {
             - ((ViewGroup) base).getChildAt(1).getPaddingBottom();
         panelEmojis.setVisibility(View.VISIBLE);
         panelEmojis.requestLayout();
-        llenarRejilla();
-        int n = recientes().isEmpty() ? 1 : 0;
-        rejilla.setSelection(inicio[n]);
-        marcar(n);
+        irA(recientes().isEmpty() ? 1 : 0);
     }
 
     private LinearLayout crearPanelEmojis() {
@@ -288,7 +300,11 @@ public class TecladoExtras extends TecladoCorrector {
 
         LinearLayout arriba = new LinearLayout(this);
         arriba.setGravity(Gravity.CENTER_VERTICAL);
-        TextView atras = texto("‹", 24);
+        TextView atras = texto("", 16);
+        atras.setCompoundDrawables(
+            Temas.dibujo(this, R.drawable.ic_atras, 0xFFFFFFFF, 22),
+            null, null, null);
+        atras.setPadding(px(12), px(6), px(12), px(6));
         atras.setOnClickListener(v -> p.setVisibility(View.GONE));
         arriba.addView(atras);
         TextView titulo = texto("☺ Emoji", 15);
@@ -353,7 +369,7 @@ public class TecladoExtras extends TecladoCorrector {
             @Override
             public void onScroll(AbsListView v, int primero, int visibles,
                     int total) {
-                if (total == 0 || rayas[8] == null) return;
+                if (soloRecientes || total == 0 || rayas[8] == null) return;
                 int n = 0;
                 for (int i = 1; i < 9; i++) {
                     if (inicio[i] <= primero) n = i;
@@ -384,8 +400,7 @@ public class TecladoExtras extends TecladoCorrector {
             boton.addView(rayas[i], new FrameLayout.LayoutParams(px(20),
                 px(2), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
             boton.setOnClickListener(v -> {
-                rejilla.setSelection(inicio[n]);
-                marcar(n);
+                irA(n);
             });
             abajo.addView(boton, new LinearLayout.LayoutParams(0, -1, 1));
         }

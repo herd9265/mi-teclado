@@ -39,6 +39,7 @@ public class TecladoService extends InputMethodService {
     boolean fijo = false; // mayúsculas fijas
     private long ultimoMayus = 0;
     private boolean simbolos = false;
+    private boolean simbolos2 = false;
     private boolean emojis = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences.OnSharedPreferenceChangeListener alCambiar;
@@ -252,7 +253,8 @@ public class TecladoService extends InputMethodService {
                 "💔 💀 👀 🤝 🕷 🎮 ⚽ ⌫",
                 "ABC espacio ↵" };
         }
-        String[] f = Diseno.filas(this, simbolos);
+        String[] f = simbolos && simbolos2
+            ? Diseno.SIMBOLOS2.clone() : Diseno.filas(this, simbolos);
         if (!Idiomas.actual(this).startsWith("es")) {
             for (int i = 0; i < f.length; i++) {
                 f[i] = f[i].replace(" ñ", "");
@@ -638,7 +640,13 @@ public class TecladoService extends InputMethodService {
         } else if (k.equals("☺")) {
             emojis = true;
             pintar();
+        } else if (k.equals("{&=") || simbolos && k.equals("123")) {
+            simbolos2 = k.equals("{&=");
+            pintar();
+        } else if (k.equals("⇥")) {
+            escribir("\t");
         } else if (k.equals("123") || k.equals("ABC")) {
+            simbolos2 = false;
             simbolos = !emojis && !simbolos;
             emojis = false;
             pintar();
