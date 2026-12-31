@@ -570,7 +570,12 @@ public class TecladoService extends InputMethodService {
                     } else if (!hecho) {
                         soltar(v, accion == MotionEvent.ACTION_UP, arriba);
                     }
-                    if (porPintar && pulsadas == 0) pintar();
+                    if (porPintar && pulsadas == 0) {
+                        // se rehace después del toque: hacerlo aquí mismo
+                        // vuelve a entrar en este método y cierra la app
+                        porPintar = false;
+                        handler.post(() -> refrescar());
+                    }
                 }
                 return true;
             }
