@@ -1,5 +1,14 @@
 package com.miteclado;
 
+import android.widget.PopupWindow;
+import android.widget.ImageView;
+import android.widget.AbsListView;
+import android.graphics.drawable.shapes.PathShape;
+import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.Path;
 import java.util.List;
 import java.util.HashMap;
 import android.content.ClipData;
@@ -54,6 +63,7 @@ public class TecladoExtras extends TecladoCorrector {
 
     void cerrarPaneles() {
         if (porta != null) porta.cerrar();
+        if (globoTonos != null) globoTonos.dismiss();
         if (panelEmojis != null) panelEmojis.setVisibility(View.GONE);
     }
     private android.content.SharedPreferences.OnSharedPreferenceChangeListener
@@ -62,8 +72,6 @@ public class TecladoExtras extends TecladoCorrector {
     private GridView rejilla;
     private View base;
     private final ArrayList<ArrayList<String>> grupos = new ArrayList<>();
-    private static final String[] PESTANAS = {
-        "🕘", "😀", "👋", "🐶", "🍔", "🚗", "⚽", "💡", "🔣", "🏁"};
 
     private void cargarEmojis() {
         if (!grupos.isEmpty()) return;
@@ -171,23 +179,94 @@ public class TecladoExtras extends TecladoCorrector {
             .putString("r", String.join(" ", r)).apply();
     }
 
-    private void mostrarGrupo(int n) {
-        ArrayList<String> datos = n == 0 ? recientes()
-            : n <= grupos.size() ? grupos.get(n - 1) : new ArrayList<>();
-        mostrarEmojis(datos);
+    private static final int COLUMNAS = 9;
+    private final ArrayList<String> todosEmojis = new ArrayList<>();
+    private final int[] inicio = new int[9];
+    private final IconoEmoji[] pestanas = new IconoEmoji[9];
+    private final View[] rayas = new View[9];
+    private PopupWindow globoTonos;
+
+    // una sola lista para deslizar; cada categoría empieza en fila nueva
+    private void llenarRejilla() {
+        todosEmojis.clear();
+        for (int n = 0; n < 9; n++) {
+            inicio[n] = todosEmojis.size();
+            if (n == 0) {
+                todosEmojis.addAll(recientes());
+            } else if (n == 1) { // caras y personas juntas
+                for (int g = 0; g < 2 && g < grupos.size(); g++) {
+                    todosEmojis.addAll(grupos.get(g));
+                }
+            } else if (n < grupos.size()) {
+                todosEmojis.addAll(grupos.get(n));
+            }
+            while (todosEmojis.size() % COLUMNAS != 0) todosEmojis.add("");
+        }
+        ((ArrayAdapter<?>) rejilla.getAdapter()).notifyDataSetChanged();
     }
 
-    private void mostrarEmojis(ArrayList<String> datos) {
-        rejilla.setAdapter(new ArrayAdapter<String>(this, 0, datos) {
-            @Override
-            public View getView(int i, View vieja, ViewGroup padre) {
-                TextView t = vieja == null ? texto("", 26) : (TextView) vieja;
-                t.setPadding(0, px(6), 0, px(6));
-                t.setGravity(Gravity.CENTER);
-                t.setText(getItem(i));
-                return t;
-            }
-        });
+    private void marcar(int n) {
+        for (int i = 0; i < 9; i++) {
+            pestanas[i].elegir(i == n);
+            rayas[i].setVisibility(i == n ? View.VISIBLE : View.INVISIBLE);
+        }
+    }
+
+    private static String sinColor(String e) {
+        return e.replaceAll("[\\x{1F3FB}-\\x{1F3FF}]", "");
+    }
+
+    // el emoji con el último tono que elegiste
+    private String preferido(String e) {
+        return e.isEmpty() ? e : getSharedPreferences("emojis", 0)
+            .getString("t" + sinTono(e), e);
+    }
+
+    // triangulito de la esquina: este emoji tiene tonos
+    private Drawable esquina() {
+        Path f = new Path();
+        f.moveTo(px(8), 0);
+        f.lineTo(px(8), px(8));
+        f.lineTo(0, px(8));
+        f.close();
+        ShapeDrawable d = new ShapeDrawable(new PathShape(f, px(8), px(8)));
+        d.getPaint().setColor(0xFF777A82);
+        d.setIntrinsicWidth(px(6));
+        d.setIntrinsicHeight(px(6));
+        return d;
+    }
+
+    private void mostrarTonos(View celda, String e) {
+        ArrayList<String> variantes = tonos.get(sinTono(e));
+        if (variantes == null) return;
+        ArrayList<String> lista = new ArrayList<>(variantes);
+        lista.add(0, sinColor(e));
+        LinearLayout fila = new LinearLayout(this);
+        GradientDrawable fondo = new GradientDrawable();
+        fondo.setColor(0xFF34363F);
+        fondo.setCornerRadius(px(10));
+        fila.setBackground(fondo);
+        fila.setPadding(px(4), px(4), px(4), px(4));
+        for (String v : lista) {
+            TextView t = texto(v, 26);
+            t.setPadding(px(4), 0, px(4), 0);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(x -> {
+                getSharedPreferences("emojis", 0).edit()
+                    .putString("t" + sinTono(e), v).apply();
+                usar(v);
+                globoTonos.dismiss();
+                ((ArrayAdapter<?>) rejilla.getAdapter())
+                    .notifyDataSetChanged();
+            });
+            fila.addView(t, new LinearLayout.LayoutParams(px(40), px(44)));
+        }
+        globoTonos = new PopupWindow(fila, -2, -2);
+        globoTonos.setOutsideTouchable(true);
+        globoTonos.setBackgroundDrawable(new ColorDrawable(0));
+        int ancho = px(40) * lista.size() + px(8);
+        globoTonos.showAsDropDown(celda, (celda.getWidth() - ancho) / 2,
+            -celda.getHeight() - px(54));
     }
 
     private void abrirEmojis() {
@@ -196,49 +275,129 @@ public class TecladoExtras extends TecladoCorrector {
             - ((ViewGroup) base).getChildAt(1).getPaddingBottom();
         panelEmojis.setVisibility(View.VISIBLE);
         panelEmojis.requestLayout();
-        mostrarGrupo(recientes().isEmpty() ? 1 : 0);
+        llenarRejilla();
+        int n = recientes().isEmpty() ? 1 : 0;
+        rejilla.setSelection(inicio[n]);
+        marcar(n);
     }
 
     private LinearLayout crearPanelEmojis() {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         p.setBackgroundColor(0xFF1B1D22);
+
+        LinearLayout arriba = new LinearLayout(this);
+        arriba.setGravity(Gravity.CENTER_VERTICAL);
+        TextView atras = texto("‹", 24);
+        atras.setOnClickListener(v -> p.setVisibility(View.GONE));
+        arriba.addView(atras);
+        TextView titulo = texto("☺ Emoji", 15);
+        GradientDrawable verde = new GradientDrawable();
+        verde.setColor(0xFF00B57A);
+        LayerDrawable subrayado =
+            new LayerDrawable(new Drawable[] {verde});
+        subrayado.setLayerGravity(0, Gravity.BOTTOM);
+        subrayado.setLayerHeight(0, px(2));
+        titulo.setBackground(subrayado);
+        arriba.addView(titulo);
+        p.addView(arriba, new LinearLayout.LayoutParams(-1, px(38)));
+
+        TextView buscar = texto("Buscar emojis", 14);
+        buscar.setTextColor(0xFF9A9CA3);
+        buscar.setGravity(Gravity.CENTER_VERTICAL);
+        buscar.setPadding(px(12), 0, px(12), 0);
+        buscar.setCompoundDrawables(
+            Temas.dibujo(this, R.drawable.ic_buscar, 0xFF9A9CA3, 16),
+            null, null, null);
+        buscar.setCompoundDrawablePadding(px(8));
+        GradientDrawable pastilla = new GradientDrawable();
+        pastilla.setColor(0xFF2A2C33);
+        pastilla.setCornerRadius(px(17));
+        buscar.setBackground(pastilla);
+        buscar.setOnClickListener(v -> abrirBusquedaEmojis());
+        LinearLayout.LayoutParams lb =
+            new LinearLayout.LayoutParams(-1, px(32));
+        lb.setMargins(px(8), px(2), px(8), px(4));
+        p.addView(buscar, lb);
+
         rejilla = new GridView(this);
-        rejilla.setNumColumns(8);
-        rejilla.setOnItemClickListener((a, v, i, id) ->
-            usar(((TextView) v).getText().toString()));
-        // dejar presionado muestra los tonos de piel
-        rejilla.setOnItemLongClickListener((a, v, i, id) -> {
+        rejilla.setNumColumns(COLUMNAS);
+        rejilla.setAdapter(
+                new ArrayAdapter<String>(this, 0, todosEmojis) {
+            @Override
+            public View getView(int i, View vieja, ViewGroup padre) {
+                TextView t = vieja == null ? texto("", 25) : (TextView) vieja;
+                t.setPadding(0, px(5), 0, px(5));
+                t.setGravity(Gravity.CENTER);
+                String e = getItem(i);
+                t.setText(preferido(e));
+                boolean conTonos =
+                    !e.isEmpty() && tonos.containsKey(sinTono(e));
+                t.setForeground(conTonos ? esquina() : null);
+                t.setForegroundGravity(Gravity.BOTTOM | Gravity.RIGHT);
+                return t;
+            }
+        });
+        rejilla.setOnItemClickListener((a, v, i, id) -> {
             String e = ((TextView) v).getText().toString();
-            ArrayList<String> variantes = tonos.get(sinTono(e));
-            if (variantes == null) return false;
-            ArrayList<String> todos = new ArrayList<>(variantes);
-            todos.add(0, e.replaceAll("[\\x{1F3FB}-\\x{1F3FF}]", ""));
-            mostrarEmojis(todos);
+            if (!e.isEmpty()) usar(e);
+        });
+        rejilla.setOnItemLongClickListener((a, v, i, id) -> {
+            mostrarTonos(v, todosEmojis.get(i));
             return true;
         });
+        rejilla.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView v, int estado) { }
+
+            @Override
+            public void onScroll(AbsListView v, int primero, int visibles,
+                    int total) {
+                if (total == 0 || rayas[8] == null) return;
+                int n = 0;
+                for (int i = 1; i < 9; i++) {
+                    if (inicio[i] <= primero) n = i;
+                }
+                marcar(n);
+            }
+        });
         p.addView(rejilla, new LinearLayout.LayoutParams(-1, 0, 1));
+
         LinearLayout abajo = new LinearLayout(this);
-        for (int i = -1; i <= PESTANAS.length; i++) {
+        abajo.setGravity(Gravity.CENTER_VERTICAL);
+        TextView abc = texto("abc", 14);
+        abc.setPadding(0, 0, 0, 0);
+        abc.setGravity(Gravity.CENTER);
+        abc.setOnClickListener(v -> p.setVisibility(View.GONE));
+        abajo.addView(abc, new LinearLayout.LayoutParams(0, -1, 1.4f));
+        for (int i = 0; i < 9; i++) {
             int n = i;
-            String s = i < 0 ? "ABC"
-                : i == PESTANAS.length ? "⌫" : PESTANAS[i];
-            TextView t = texto(s, i < 0 ? 13 : 18);
-            t.setPadding(0, 0, 0, 0);
-            t.setGravity(Gravity.CENTER);
-            t.setOnClickListener(v -> {
-                if (n < 0) p.setVisibility(View.GONE);
-                else if (n == PESTANAS.length) {
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-                } else mostrarGrupo(n);
+            FrameLayout boton = new FrameLayout(this);
+            pestanas[i] = new IconoEmoji(i, px(20));
+            ImageView icono = new ImageView(this);
+            icono.setImageDrawable(pestanas[i]);
+            icono.setScaleType(ImageView.ScaleType.CENTER);
+            boton.addView(icono, new FrameLayout.LayoutParams(-1, -1));
+            rayas[i] = new View(this);
+            rayas[i].setBackgroundColor(0xFF00B57A);
+            rayas[i].setVisibility(View.INVISIBLE);
+            boton.addView(rayas[i], new FrameLayout.LayoutParams(px(20),
+                px(2), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+            boton.setOnClickListener(v -> {
+                rejilla.setSelection(inicio[n]);
+                marcar(n);
             });
-            abajo.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
+            abajo.addView(boton, new LinearLayout.LayoutParams(0, -1, 1));
         }
-        TextView lupa = texto("🔍", 18);
-        lupa.setPadding(0, 0, 0, 0);
-        lupa.setGravity(Gravity.CENTER);
-        lupa.setOnClickListener(v -> abrirBusquedaEmojis());
-        abajo.addView(lupa, 1, new LinearLayout.LayoutParams(0, -1, 1));
+        TextView borrarUno = texto("", 18);
+        borrarUno.setPadding(0, 0, 0, 0);
+        borrarUno.setForeground(
+            Temas.dibujo(this, R.drawable.ic_borrar, 0xFFFFFFFF, 22));
+        borrarUno.setForegroundGravity(Gravity.CENTER);
+        borrarUno.setOnClickListener(
+            v -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL));
+        abajo.addView(borrarUno,
+            new LinearLayout.LayoutParams(0, -1, 1.4f));
         p.addView(abajo, new LinearLayout.LayoutParams(-1, px(42)));
         p.setVisibility(View.GONE);
         return p;
