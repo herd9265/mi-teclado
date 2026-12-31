@@ -1,5 +1,6 @@
 package com.miteclado;
 
+import android.text.TextUtils;
 import android.content.SharedPreferences;
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
@@ -47,9 +48,13 @@ public class TecladoService extends InputMethodService {
         public void run() {
             // si se sigue presionando, borra palabra por palabra
             InputConnection ic = getCurrentInputConnection();
-            CharSequence antes = ++repetidos > 20 && ic != null
-                ? ic.getTextBeforeCursor(40, 0) : null;
-            if (antes != null && antes.length() > 0) {
+            if (ic == null) return;
+            CharSequence antes = ic.getTextBeforeCursor(40, 0);
+            // sin texto que borrar se detiene: si se siguen enviando
+            // teclas de borrar, algunas apps retroceden o se cierran
+            if (antes != null && antes.length() == 0
+                    && TextUtils.isEmpty(ic.getSelectedText(0))) return;
+            if (++repetidos > 20 && antes != null && antes.length() > 0) {
                 int i = antes.length();
                 while (i > 0 && antes.charAt(i - 1) == ' ') i--;
                 while (i > 0 && antes.charAt(i - 1) != ' ') i--;
