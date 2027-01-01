@@ -577,7 +577,9 @@ public class Ajustes extends Activity {
             Temas.pantalla(this, lista, letra, () -> mostrar(3), () -> {
                 Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 in.addCategory(Intent.CATEGORY_OPENABLE);
-                in.setType("image/*");
+                in.setType("*/*");
+                in.putExtra(Intent.EXTRA_MIME_TYPES,
+                    new String[] {"image/*", "video/*"});
                 eligiendoImagen = true;
                 startActivityForResult(in, 1);
             });
@@ -737,22 +739,35 @@ public class Ajustes extends Activity {
     @Override
     protected void onActivityResult(int codigo, int resultado, Intent datos) {
         if (codigo != 1 || resultado != RESULT_OK || datos == null) return;
+        // primero a un archivo aparte: si no sirve, no se pierde el actual
+        File nuevo = new File(getFilesDir(), "fondo_nuevo");
         try (InputStream in = getContentResolver()
                  .openInputStream(datos.getData());
-             OutputStream out = new FileOutputStream(
-                 new File(getFilesDir(), "fondo"))) {
+             OutputStream out = new FileOutputStream(nuevo)) {
             byte[] buffer = new byte[8192];
             int n;
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
-            getSharedPreferences("diseno", 0).edit()
-                .putBoolean("imagen", true)
-                .putLong("version", System.currentTimeMillis()).apply();
-            mostrar(pagina);
-            Toast.makeText(this, "Fondo guardado",
-                Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
+            nuevo.delete();
             Toast.makeText(this, "No se pudo cargar",
                 Toast.LENGTH_SHORT).show();
+            return;
         }
+        if (FondoVideo.duracion(nuevo) > FondoVideo.MAXIMO) {
+            nuevo.delete();
+            Toast.makeText(this, "El video debe durar máximo 1 minuto",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!nuevo.renameTo(new File(getFilesDir(), "fondo"))) {
+            Toast.makeText(this, "No se pudo guardar",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+        getSharedPreferences("diseno", 0).edit()
+            .putBoolean("imagen", true)
+            .putLong("version", System.currentTimeMillis()).apply();
+        mostrar(pagina);
+        Toast.makeText(this, "Fondo guardado", Toast.LENGTH_SHORT).show();
     }
 }

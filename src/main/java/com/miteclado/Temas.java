@@ -130,7 +130,7 @@ public class Temas {
     private static final String[] DEL_EDITOR = {"color", "forma", "base",
         "bordes", "colorBorde", "colorTecla", "opacidad", "opacidadImagen",
         "alto",
-        "largos", "imagen", "tema", "textoTam", "fuente", "colorTexto", "altoLibreTema",
+        "largos", "imagen", "tema", "rgbBorde", "rgbTecla", "textoTam", "fuente", "colorTexto", "altoLibreTema",
         "margenIzqTema", "margenDerTema", "margenAbajoTema"};
 
     // deja el editor como nuevo y recuerda lo que había
@@ -476,8 +476,10 @@ public class Temas {
             ImageView foto = new ImageView(a);
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 4;
+            android.graphics.Bitmap mapa =
+                BitmapFactory.decodeFile(imagen.getPath(), o);
             foto.setImageBitmap(
-                BitmapFactory.decodeFile(imagen.getPath(), o));
+                mapa != null ? mapa : FondoVideo.cuadro(imagen));
             foto.setScaleType(ImageView.ScaleType.CENTER_CROP);
             vista.addView(foto, -1, -1);
         }
@@ -578,7 +580,7 @@ public class Temas {
                     "bordes", "colorBorde", "colorTecla", "opacidad",
                     "opacidadImagen", "alto", "largos", "textoTam", "fuente",
                     "colorTexto", "altoLibreTema", "margenIzqTema",
-                    "margenDerTema", "margenAbajoTema"}) {
+                    "margenDerTema", "margenAbajoTema", "rgbBorde", "rgbTecla"}) {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
@@ -608,11 +610,12 @@ public class Temas {
             for (String k : new String[] {"color", "forma", "base",
                     "colorBorde", "colorTecla", "opacidad", "opacidadImagen", "alto",
                     "textoTam", "fuente", "colorTexto", "altoLibreTema",
-                    "margenIzqTema", "margenDerTema", "margenAbajoTema"}) {
+                    "margenIzqTema", "margenDerTema", "margenAbajoTema", "rgbBorde", "rgbTecla"}) {
                 if (t.has(k)) e.putInt(k, t.getInt(k));
                 else e.remove(k);
             }
-            for (String k : new String[] {"bordes", "largos"}) {
+            for (String k : new String[] {"bordes", "largos",
+                    "rgbBorde", "rgbTecla"}) {
                 if (t.has(k)) e.putBoolean(k, t.getBoolean(k));
                 else e.remove(k);
             }
@@ -852,13 +855,26 @@ public class Temas {
 
     private static void coloresDeTecla(Activity a) {
         int[] tipos = {0, 1, 2, 5};
-        Selector.abrir(a, "Color de teclas",
+        conRgb(a, "rgbTecla", Selector.abrir(a, "Color de teclas",
             new String[] {"Oscuro", "Sin fondo", "Cristal", "Blanco"},
-            i -> datos(a).edit().remove("colorTecla")
+            i -> datos(a).edit().remove("colorTecla").remove("rgbTecla")
                 .putInt("color", tipos[i]).apply(),
             datos(a).getInt("colorTecla", 0xFFE53935),
-            c -> datos(a).edit().putInt("colorTecla", c).apply())
+            c -> datos(a).edit().remove("rgbTecla")
+                .putInt("colorTecla", c).apply()))
             .show();
+    }
+
+    private static AlertDialog conRgb(Activity a, String clave,
+            AlertDialog dialogo) {
+        dialogo.setButton(AlertDialog.BUTTON_NEUTRAL, "Efecto RGB",
+            (d, w) -> {
+                SharedPreferences.Editor e =
+                    datos(a).edit().putBoolean(clave, true);
+                if (clave.equals("rgbBorde")) e.putBoolean("bordes", true);
+                e.apply();
+            });
+        return dialogo;
     }
 
     private static AlertDialog coloresDeBorde(Activity a) {
@@ -868,11 +884,11 @@ public class Temas {
             new String[] {"Blanco", "Rojo", "Azul", "Verde", "Morado",
                 "Amarillo"},
             i -> datos(a).edit().putInt("colorBorde", listos[i])
-                .putBoolean("bordes", true).apply(),
+                .remove("rgbBorde").putBoolean("bordes", true).apply(),
             datos(a).getInt("colorBorde", 0xFFFF1744),
             c -> datos(a).edit().putInt("colorBorde", c)
-                .putBoolean("bordes", true).apply());
-        dialogo.show();
+                .remove("rgbBorde").putBoolean("bordes", true).apply());
+        conRgb(a, "rgbBorde", dialogo).show();
         return dialogo;
     }
 

@@ -1,5 +1,6 @@
 package com.miteclado;
 
+import android.view.ViewGroup;
 import android.text.TextUtils;
 import android.content.SharedPreferences;
 import android.graphics.ImageDecoder;
@@ -34,6 +35,48 @@ public class TecladoService extends InputMethodService {
     private static final String[] SIGNOS = {"!", "¿", "¡", ",", ".", "?"};
 
     private ImageView fondo;
+    private View video;
+
+    // efecto RGB: una ola de colores que recorre las teclas
+    private final Runnable rgb = new Runnable() {
+        public void run() {
+            handler.removeCallbacks(this);
+            SharedPreferences d = getSharedPreferences("diseno", 0);
+            boolean borde = d.getBoolean("rgbBorde", false);
+            boolean tecla = d.getBoolean("rgbTecla", false);
+            if (teclas == null || !borde && !tecla) return;
+            float giro = (System.currentTimeMillis() % 3600) / 10f;
+            float[] hsv = {0, 0.9f, 1};
+            for (int i = 0; i < teclas.getChildCount(); i++) {
+                LinearLayout linea = (LinearLayout) teclas.getChildAt(i);
+                for (int j = 0; j < linea.getChildCount(); j++) {
+                    View t = linea.getChildAt(j);
+                    if (!(t.getBackground() instanceof InsetDrawable)) continue;
+                    GradientDrawable forma = (GradientDrawable)
+                        ((InsetDrawable) t.getBackground()).getDrawable();
+                    hsv[0] = (giro + j * 26 + i * 14) % 360;
+                    int color = android.graphics.Color.HSVToColor(hsv);
+                    if (tecla) forma.setColor((color & 0xFFFFFF) | 0xAA000000);
+                    if (borde) forma.setStroke(dp(2), color);
+                }
+            }
+            handler.postDelayed(this, 60);
+        }
+    };
+
+    @Override
+    public void onFinishInputView(boolean terminando) {
+        super.onFinishInputView(terminando);
+        handler.removeCallbacks(rgb);
+        quitarVideo(); // no gasta batería con el teclado oculto
+    }
+
+    private void quitarVideo() {
+        if (video != null) {
+            ((ViewGroup) video.getParent()).removeView(video);
+            video = null;
+        }
+    }
     private LinearLayout teclas;
     boolean mayus = false;
     boolean fijo = false; // mayúsculas fijas
@@ -95,6 +138,9 @@ public class TecladoService extends InputMethodService {
             if (teclas == null) return;
             if ("opacidadImagen".equals(clave)) {
                 fondo.setImageAlpha(datos.getInt(clave, 100) * 255 / 100);
+                if (video != null) {
+                    video.setAlpha(datos.getInt(clave, 100) / 100f);
+                }
                 return;
             }
             boolean soloColor = "colorBorde".equals(clave)
@@ -108,6 +154,7 @@ public class TecladoService extends InputMethodService {
                 cargarFondo();
             }
             pintar();
+            rgb.run();
         };
         getSharedPreferences("diseno", 0)
             .registerOnSharedPreferenceChangeListener(alCambiar);
@@ -143,6 +190,7 @@ public class TecladoService extends InputMethodService {
         cargarFondo();
         pintar();
         autoMayus();
+        rgb.run();
     }
 
     @Override
@@ -195,7 +243,8 @@ public class TecladoService extends InputMethodService {
 
     // tamaño y posición del teclado, en dp
     void medir(int alto, int izq, int der, int abajo) {
-        for (View v : new View[] {fondo, teclas}) {
+        for (View v : new View[] {fondo, video, teclas}) {
+            if (v == null) continue;
             FrameLayout.LayoutParams p =
                 (FrameLayout.LayoutParams) v.getLayoutParams();
             p.height = dp(alto);
@@ -225,12 +274,24 @@ public class TecladoService extends InputMethodService {
     }
 
     private void cargarFondo() {
+        quitarVideo();
         if (!opcion("imagen", true)) {
             fondo.setImageDrawable(null);
             return;
         }
         try {
             File f = new File(getFilesDir(), "fondo");
+            if (FondoVideo.duracion(f) >= 0) {
+                fondo.setImageDrawable(null);
+                video = new FondoVideo(this, f);
+                video.setAlpha(getSharedPreferences("diseno", 0)
+                    .getInt("opacidadImagen", 100) / 100f);
+                ViewGroup padre = (ViewGroup) fondo.getParent();
+                padre.addView(video, padre.indexOfChild(fondo) + 1,
+                    new FrameLayout.LayoutParams(
+                        (FrameLayout.LayoutParams) fondo.getLayoutParams()));
+                return;
+            }
             Drawable d = ImageDecoder.decodeDrawable(
                 ImageDecoder.createSource(f),
                 (decoder, info, source) -> decoder.setTargetSampleSize(

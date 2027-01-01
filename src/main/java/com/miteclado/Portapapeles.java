@@ -1,5 +1,8 @@
 package com.miteclado;
 
+import android.view.ViewGroup;
+import android.view.MotionEvent;
+import android.util.TypedValue;
 import java.util.function.Function;
 import java.util.function.Consumer;
 import java.util.List;
@@ -41,6 +44,7 @@ public class Portapapeles {
     private FrameLayout raiz, capaMenu;
     private LinearLayout cuerpo;
     private View editor;
+    private final List<View> cajas = new ArrayList<>(); // grupos en pantalla
     private boolean menuNegro;
 
     Portapapeles(TecladoExtras teclado) {
@@ -194,6 +198,7 @@ public class Portapapeles {
     private void pintar(boolean animado) {
         capaMenu.setVisibility(View.GONE);
         cuerpo.removeAllViews();
+        cajas.clear();
         LinearLayout barra = new LinearLayout(teclado);
         barra.setGravity(Gravity.CENTER_VERTICAL);
         TextView atras = texto("Portapapeles", 17);
@@ -317,12 +322,8 @@ public class Portapapeles {
             t.addView(puntos);
         } else {
             t.setPadding(0, 0, px(8), 0);
-            t.setOnLongClickListener(v -> {
-                menuNegro = true;
-                menuItem(v, s);
-                return true;
-            });
         }
+        arrastrable(t, s, o.getInt("g"));
         Barra.pulsable(t);
         t.setOnClickListener(v -> pegar(s));
         return t;
@@ -332,6 +333,8 @@ public class Portapapeles {
         int id = g.getInt("id");
         int color = g.getInt("c");
         LinearLayout c = new LinearLayout(teclado);
+        c.setTag(id);
+        cajas.add(c);
         c.setOrientation(LinearLayout.VERTICAL);
         // toda la tarjeta del grupo con su color
         c.setBackground(fondo(color, color));
@@ -355,6 +358,111 @@ public class Portapapeles {
             if (o.getInt("g") == id) c.addView(tarjeta(i, o), margen());
         }
         return c;
+    }
+
+    // ---------- arrastrar a un grupo ----------
+
+    // mantener presionado levanta el texto; al soltarlo sobre un grupo
+    // entra en él. Sin moverlo, dentro de un grupo sale el menú negro
+    private void arrastrable(View t, String s, int grupo) {
+        boolean[] tomado = {false, false}; // levantado, movido
+        float[] inicio = new float[2], ultimo = new float[2];
+        View[] copia = {null}, destino = {null};
+        t.setOnLongClickListener(v -> {
+            tomado[0] = true;
+            tomado[1] = false;
+            inicio[0] = ultimo[0];
+            inicio[1] = ultimo[1];
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            v.performHapticFeedback(
+                android.view.HapticFeedbackConstants.LONG_PRESS);
+            FrameLayout capa = (FrameLayout) raiz.getParent();
+            TextView c = texto(s, 14);
+            c.setMaxLines(2);
+            c.setEllipsize(TextUtils.TruncateAt.END);
+            c.setBackground(fondo(0xFF2A2C33, 0xFF00B57A));
+            int[] a = new int[2], b = new int[2];
+            v.getLocationOnScreen(a);
+            capa.getLocationOnScreen(b);
+            FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+                v.getWidth(), v.getHeight(), Gravity.TOP | Gravity.LEFT);
+            p.leftMargin = a[0] - b[0];
+            p.topMargin = a[1] - b[1];
+            capa.addView(c, p);
+            c.setElevation(px(8));
+            c.animate().scaleX(1.1f).scaleY(1.1f).setDuration(120);
+            copia[0] = c;
+            v.setAlpha(0.25f);
+            return true;
+        });
+        t.setOnTouchListener((v, e) -> {
+            ultimo[0] = e.getRawX();
+            ultimo[1] = e.getRawY();
+            if (!tomado[0]) return false; // toque y deslizar, como siempre
+            int accion = e.getActionMasked();
+            float dx = e.getRawX() - inicio[0], dy = e.getRawY() - inicio[1];
+            if (accion == MotionEvent.ACTION_MOVE) {
+                if (Math.hypot(dx, dy) > px(10)) tomado[1] = true;
+                copia[0].setTranslationX(dx);
+                copia[0].setTranslationY(dy);
+                View nuevo = cajaEn(e.getRawX(), e.getRawY());
+                if (nuevo != destino[0]) {
+                    escala(destino[0], 1f);
+                    escala(nuevo, 1.05f);
+                    destino[0] = nuevo;
+                }
+                desplazar(v, e.getRawY());
+            } else if (accion == MotionEvent.ACTION_UP
+                    || accion == MotionEvent.ACTION_CANCEL) {
+                tomado[0] = false;
+                ((ViewGroup) copia[0].getParent()).removeView(copia[0]);
+                v.setAlpha(1f);
+                v.setPressed(false);
+                View soltado = destino[0];
+                escala(soltado, 1f);
+                destino[0] = null;
+                if (accion != MotionEvent.ACTION_UP) return true;
+                if (!tomado[1]) {
+                    if (grupo != 0) {
+                        menuNegro = true;
+                        menuItem(v, s);
+                    }
+                } else if (soltado != null
+                        && (Integer) soltado.getTag() != grupo) {
+                    int id = (Integer) soltado.getTag();
+                    cambiar(d -> buscar(d, s).put("g", id));
+                }
+            }
+            return true;
+        });
+    }
+
+    private static void escala(View v, float e) {
+        if (v != null) v.animate().scaleX(e).scaleY(e).setDuration(100);
+    }
+
+    private View cajaEn(float x, float y) {
+        int[] a = new int[2];
+        for (View c : cajas) {
+            c.getLocationOnScreen(a);
+            if (x >= a[0] && x <= a[0] + c.getWidth()
+                    && y >= a[1] && y <= a[1] + c.getHeight()) return c;
+        }
+        return null;
+    }
+
+    // cerca del borde la lista sube o baja sola, para llegar a otros grupos
+    private void desplazar(View v, float y) {
+        android.view.ViewParent p = v.getParent();
+        while (p != null && !(p instanceof ScrollView)) p = p.getParent();
+        if (p == null) return;
+        ScrollView rollo = (ScrollView) p;
+        int[] a = new int[2];
+        rollo.getLocationOnScreen(a);
+        if (y < a[1] + px(30)) rollo.scrollBy(0, -px(10));
+        else if (y > a[1] + rollo.getHeight() - px(30)) {
+            rollo.scrollBy(0, px(10));
+        }
     }
 
     // ---------- menús ----------
@@ -568,7 +676,6 @@ public class Portapapeles {
         campo.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
         conIcono(campo, R.drawable.ic_buscar);
         TextView borrarTodo = texto("✕", 14);
-        TextView seguir = texto("→", 18);
         HorizontalScrollView rollo = new HorizontalScrollView(teclado);
         LinearLayout fila = new LinearLayout(teclado);
         rollo.addView(fila);
@@ -578,7 +685,8 @@ public class Portapapeles {
             resultados.addView(salir, -2, -1);
             resultados.addView(rollo,
                 new LinearLayout.LayoutParams(0, -1, 1));
-            e.addView(resultados, new LinearLayout.LayoutParams(-1, 0, 1));
+            e.addView(resultados,
+                new LinearLayout.LayoutParams(-1, 0, 1.3f));
             campo.setBackground(null);
             uno.setBackground(fondo(0xFF2A2C33, 0));
             uno.addView(campo,
@@ -586,12 +694,10 @@ public class Portapapeles {
             uno.addView(borrarTodo);
             LinearLayout abajo = new LinearLayout(teclado);
             abajo.setGravity(Gravity.CENTER_VERTICAL);
-            abajo.setPadding(px(8), 0, px(4), 0);
+            abajo.setPadding(px(8), 0, px(8), 0);
             abajo.addView(uno,
-                new LinearLayout.LayoutParams(0, px(36), 1));
-            abajo.addView(seguir);
+                new LinearLayout.LayoutParams(0, px(34), 1));
             e.addView(abajo, new LinearLayout.LayoutParams(-1, 0, 1));
-            seguir.setOnClickListener(v -> cerrar()); // vuelve a las letras
         } else {
             uno.addView(salir);
             uno.addView(campo,
@@ -610,13 +716,19 @@ public class Portapapeles {
                 r.setSingleLine(true);
                 r.setEllipsize(TextUtils.TruncateAt.END);
                 r.setMaxWidth(px(200));
-                if (!deEmojis) {
+                if (deEmojis) {
+                    r.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
+                    r.setIncludeFontPadding(false);
+                    r.setPadding(px(6), 0, px(6), 0);
+                    r.setGravity(Gravity.CENTER);
+                } else {
                     r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
                 }
                 r.setOnClickListener(v -> alElegir.accept(s));
                 LinearLayout.LayoutParams p =
                     new LinearLayout.LayoutParams(-2, -1);
-                p.setMargins(px(4), px(3), px(2), px(3));
+                p.setMargins(px(4), deEmojis ? 0 : px(3),
+                    px(2), deEmojis ? 0 : px(3));
                 fila.addView(r, p);
             }
             if (fila.getChildCount() == 0) {
