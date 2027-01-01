@@ -362,6 +362,8 @@ public class TecladoExtras extends TecladoCorrector {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         p.setBackgroundColor(0xFF1B1D22);
+        // que ningún toque pase a las teclas que están debajo
+        p.setClickable(true);
 
         LinearLayout arriba = new LinearLayout(this);
         arriba.setGravity(Gravity.CENTER_VERTICAL);
