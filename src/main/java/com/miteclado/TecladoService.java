@@ -44,7 +44,8 @@ public class TecladoService extends InputMethodService {
             SharedPreferences d = getSharedPreferences("diseno", 0);
             boolean borde = d.getBoolean("rgbBorde", false);
             boolean tecla = d.getBoolean("rgbTecla", false);
-            if (teclas == null || !borde && !tecla) return;
+            boolean letra = d.getBoolean("rgbTexto", false);
+            if (teclas == null || !borde && !tecla && !letra) return;
             float giro = (System.currentTimeMillis() % 3600) / 10f;
             float[] hsv = {0, 0.9f, 1};
             for (int i = 0; i < teclas.getChildCount(); i++) {
@@ -58,6 +59,17 @@ public class TecladoService extends InputMethodService {
                     int color = android.graphics.Color.HSVToColor(hsv);
                     if (tecla) forma.setColor((color & 0xFFFFFF) | 0xAA000000);
                     if (borde) forma.setStroke(dp(2), color);
+                    if (letra) {
+                        // tono opuesto al de la tecla, para que se lea
+                        float[] otro = {tecla ? (hsv[0] + 180) % 360 : hsv[0],
+                            0.9f, 1};
+                        int c = android.graphics.Color.HSVToColor(otro);
+                        TextView texto = (TextView) t;
+                        texto.setTextColor(c);
+                        if (texto.getForeground() != null) {
+                            texto.getForeground().setTint(c);
+                        }
+                    }
                 }
             }
             handler.postDelayed(this, 60);
@@ -271,6 +283,7 @@ public class TecladoService extends InputMethodService {
                 }
             }
         }
+        rgb.run();
     }
 
     private void cargarFondo() {
@@ -383,6 +396,7 @@ public class TecladoService extends InputMethodService {
                     0, -1, k.equals("espacio") ? 4 : 1));
             }
         }
+        rgb.run();
     }
 
     private void hueco(LinearLayout linea, float peso) {
@@ -398,23 +412,47 @@ public class TecladoService extends InputMethodService {
     }
 
     // el globo usa el color del borde o de la tecla; si es negro, blanco
+    private int tonoPulsado; // color RGB de la tecla que se está tocando
+
+    // el mismo tono que lleva esa tecla en la ola de colores
+    private int tonoDe(View t) {
+        View linea = (View) t.getParent();
+        int j = ((ViewGroup) linea).indexOfChild(t);
+        int i = teclas.indexOfChild(linea);
+        float giro = (System.currentTimeMillis() % 3600) / 10f;
+        return android.graphics.Color.HSVToColor(
+            new float[] {(giro + j * 26 + i * 14) % 360, 0.9f, 1});
+    }
+
+    // relleno de la burbuja: el color de las teclas
     private int colorGlobo() {
         SharedPreferences d = getSharedPreferences("diseno", 0);
-        int color;
-        if (d.getBoolean("bordes", false)) {
-            color = d.getInt("colorBorde", 0xFFFFFFFF);
-        } else if (d.contains("colorTecla")) {
-            color = d.getInt("colorTecla", 0);
-        } else if (d.getInt("color", 0) == 3) {
-            color = 0xFFFF1744;
-        } else if (d.getInt("color", 0) == 4) {
-            color = 0xFF00B0FF;
-        } else {
-            color = 0xFF000000;
+        if (d.getBoolean("rgbTecla", false)) return tonoPulsado;
+        if (d.contains("colorTecla")) {
+            return d.getInt("colorTecla", 0) | 0xFF000000;
         }
-        color |= 0xFF000000;
-        return android.graphics.Color.luminance(color) < 0.02f
-            ? 0xFFF1F3F6 : color;
+        return d.getInt("color", 0) == 5 ? 0xFFFFFFFF : 0xFF2A2C33;
+    }
+
+    // borde de la burbuja: el de las teclas, o 0 si no llevan
+    private int bordeGlobo() {
+        SharedPreferences d = getSharedPreferences("diseno", 0);
+        if (d.getBoolean("rgbBorde", false)) return tonoPulsado;
+        if (d.getBoolean("bordes", false)) {
+            return d.getInt("colorBorde", 0xFFFFFFFF);
+        }
+        int color = d.getInt("color", 0);
+        return color == 3 ? 0xFFFF1744 : color == 4 ? 0xFF00B0FF : 0;
+    }
+
+    // la letra usa el color elegido para las letras
+    private int letraGlobo() {
+        SharedPreferences d = getSharedPreferences("diseno", 0);
+        if (d.getBoolean("rgbTexto", false)) {
+            return d.getBoolean("rgbTecla", false)
+                ? sobre(colorGlobo()) : tonoPulsado;
+        }
+        return d.getInt("colorTexto", sobre(colorGlobo()));
     }
 
     private int sobre(int color) {
@@ -427,13 +465,14 @@ public class TecladoService extends InputMethodService {
         b.setText(texto);
         b.setTextSize(28);
         b.setTypeface(Temas.fuente(this));
-        b.setTextColor(sobre(colorGlobo()));
+        b.setTextColor(letraGlobo());
         b.setGravity(Gravity.CENTER_HORIZONTAL);
         b.setPadding(0, dp(8), 0, 0);
         GradientDrawable forma = new GradientDrawable();
         // misma forma que las teclas: la define Diseno.aplicar
         Diseno.aplicar(this, new TextView(this), forma);
-        forma.setStroke(0, 0);
+        int borde = bordeGlobo();
+        forma.setStroke(borde == 0 ? 0 : dp(2), borde);
         forma.setColor(colorGlobo());
         b.setBackground(forma);
         return b;
@@ -586,6 +625,7 @@ public class TecladoService extends InputMethodService {
                     larga = null;
                     opciones = null;
                     inicioY = e.getY();
+                    tonoPulsado = tonoDe(v);
                     vibrar(v);
                     Sonido.tocar(TecladoService.this);
                     if (conGlobo && anim != 1) {

@@ -127,10 +127,11 @@ public class Temas {
             .setInterpolator(
                 new android.view.animation.DecelerateInterpolator());
     }
-    private static final String[] DEL_EDITOR = {"color", "forma", "base",
+    // todo lo que cambie el editor va aquí: así se descarta si no se guarda
+    private static final String[] DEL_EDITOR = {"anim", "color", "forma", "base",
         "bordes", "colorBorde", "colorTecla", "opacidad", "opacidadImagen",
         "alto",
-        "largos", "imagen", "tema", "rgbBorde", "rgbTecla", "textoTam", "fuente", "colorTexto", "altoLibreTema",
+        "largos", "imagen", "tema", "rgbBorde", "rgbTecla", "rgbTexto", "textoTam", "fuente", "colorTexto", "altoLibreTema",
         "margenIzqTema", "margenDerTema", "margenAbajoTema"};
 
     // deja el editor como nuevo y recuerda lo que había
@@ -144,8 +145,9 @@ public class Temas {
             else if (v instanceof Boolean) previo.putBoolean(k, (Boolean) v);
             else if (v instanceof String) previo.putString(k, (String) v);
         }
-        previo.putBoolean("activo", true).commit();
         File foto = new File(a.getFilesDir(), "fondo");
+        previo.putBoolean("habiaFondo", foto.exists());
+        previo.putBoolean("activo", true).commit();
         File copia = new File(a.getFilesDir(), "fondo_anterior");
         try {
             if (foto.exists()) copiar(foto, copia);
@@ -154,7 +156,9 @@ public class Temas {
             copia.delete();
         }
         SharedPreferences.Editor e = datos(a).edit();
-        for (String k : DEL_EDITOR) e.remove(k);
+        for (String k : DEL_EDITOR) {
+            if (!k.equals("anim")) e.remove(k); // es un ajuste general
+        }
         e.putBoolean("imagen", false).apply();
     }
 
@@ -166,6 +170,8 @@ public class Temas {
         try {
             if (copia.exists()) {
                 copiar(copia, new File(a.getFilesDir(), "fondo"));
+            } else if (!previo(a).getBoolean("habiaFondo", true)) {
+                new File(a.getFilesDir(), "fondo").delete();
             }
         } catch (Exception e) {
             Toast.makeText(a, "No se pudo recuperar la imagen",
@@ -436,6 +442,7 @@ public class Temas {
                     .remove("opacidad")
                     .remove("opacidadImagen")
                     .remove("colorTecla")
+                    .remove("rgbBorde").remove("rgbTecla").remove("rgbTexto")
                     .remove("textoTam").remove("fuente")
                     .remove("colorTexto")
                     .remove("altoLibreTema").remove("margenIzqTema")
@@ -580,7 +587,7 @@ public class Temas {
                     "bordes", "colorBorde", "colorTecla", "opacidad",
                     "opacidadImagen", "alto", "largos", "textoTam", "fuente",
                     "colorTexto", "altoLibreTema", "margenIzqTema",
-                    "margenDerTema", "margenAbajoTema", "rgbBorde", "rgbTecla"}) {
+                    "margenDerTema", "margenAbajoTema", "rgbBorde", "rgbTecla", "rgbTexto"}) {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
@@ -610,12 +617,12 @@ public class Temas {
             for (String k : new String[] {"color", "forma", "base",
                     "colorBorde", "colorTecla", "opacidad", "opacidadImagen", "alto",
                     "textoTam", "fuente", "colorTexto", "altoLibreTema",
-                    "margenIzqTema", "margenDerTema", "margenAbajoTema", "rgbBorde", "rgbTecla"}) {
+                    "margenIzqTema", "margenDerTema", "margenAbajoTema", "rgbBorde", "rgbTecla", "rgbTexto"}) {
                 if (t.has(k)) e.putInt(k, t.getInt(k));
                 else e.remove(k);
             }
             for (String k : new String[] {"bordes", "largos",
-                    "rgbBorde", "rgbTecla"}) {
+                    "rgbBorde", "rgbTecla", "rgbTexto"}) {
                 if (t.has(k)) e.putBoolean(k, t.getBoolean(k));
                 else e.remove(k);
             }
@@ -835,16 +842,21 @@ public class Temas {
     private static void coloresDeTexto(Activity a) {
         int[] listos = {0xFFFFFFFF, 0xFF000000, 0xFFFF1744, 0xFF00E676,
             0xFFFFEA00};
-        Selector.abrir(a, "Color del texto",
+        conRgb(a, "rgbTexto", Selector.abrir(a, "Color del texto",
             new String[] {"Automático", "Blanco", "Negro", "Rojo",
                 "Verde", "Amarillo"},
             i -> {
-                if (i == 0) datos(a).edit().remove("colorTexto").apply();
-                else datos(a).edit()
-                    .putInt("colorTexto", listos[i - 1]).apply();
+                if (i == 0) {
+                    datos(a).edit().remove("colorTexto")
+                        .remove("rgbTexto").apply();
+                } else {
+                    datos(a).edit().remove("rgbTexto")
+                        .putInt("colorTexto", listos[i - 1]).apply();
+                }
             },
             datos(a).getInt("colorTexto", 0xFFFFFFFF),
-            c -> datos(a).edit().putInt("colorTexto", c).apply())
+            c -> datos(a).edit().remove("rgbTexto")
+                .putInt("colorTexto", c).apply()))
             .show();
     }
 
@@ -943,8 +955,10 @@ public class Temas {
         if (datos(a).getBoolean("imagen", true) && foto.exists()) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 4;
+            android.graphics.Bitmap mapa =
+                BitmapFactory.decodeFile(foto.getPath(), o);
             muestra.setImageBitmap(
-                BitmapFactory.decodeFile(foto.getPath(), o));
+                mapa != null ? mapa : FondoVideo.cuadro(foto));
             muestra.setScaleType(ImageView.ScaleType.CENTER_CROP);
         } else {
             muestra.setImageDrawable(
