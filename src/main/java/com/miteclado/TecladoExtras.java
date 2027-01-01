@@ -192,35 +192,63 @@ public class TecladoExtras extends TecladoCorrector {
     private boolean soloRecientes;
     private int categoria;
     private float toqueX, toqueY;
+    private long toqueHora;
+    private boolean arrastrando, vertical, moviendoLista;
 
-    // deslizar a los lados pasa a la categoría siguiente o anterior
+    // la lista sigue el dedo y, al soltar, pasa de categoría o regresa
     private boolean deslizar(View v, MotionEvent e) {
-        float dx = e.getX() - toqueX;
-        boolean lado = Math.abs(dx) > px(50)
-            && Math.abs(dx) > 1.5f * Math.abs(e.getY() - toqueY);
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            toqueX = e.getX();
-            toqueY = e.getY();
-        } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
-            if (Math.abs(dx) > px(20)) v.cancelLongPress();
-        } else if (e.getActionMasked() == MotionEvent.ACTION_UP && lado) {
-            // que no cuente como toque sobre un emoji
-            MotionEvent anular = MotionEvent.obtain(e);
-            anular.setAction(MotionEvent.ACTION_CANCEL);
-            v.onTouchEvent(anular);
-            anular.recycle();
-            int paso = dx < 0 ? 1 : -1;
-            int n = categoria + paso;
-            if (n < 0 || n > 8 || n == 0 && recientes().isEmpty()) {
-                return true;
+        // posiciones en la pantalla: las de la vista cambian al moverla
+        float dx = e.getRawX() - toqueX, dy = e.getRawY() - toqueY;
+        int accion = e.getActionMasked();
+        if (accion == MotionEvent.ACTION_DOWN) {
+            v.animate().cancel();
+            v.setTranslationX(0);
+            v.setAlpha(1f);
+            toqueX = e.getRawX();
+            toqueY = e.getRawY();
+            toqueHora = e.getEventTime();
+            arrastrando = false;
+            vertical = false;
+            return false;
+        }
+        if (accion == MotionEvent.ACTION_MOVE && !arrastrando && !vertical) {
+            // se decide una sola vez si el gesto es de lado o de subir
+            if (Math.abs(dx) > px(12) && Math.abs(dx) > Math.abs(dy)) {
+                arrastrando = true;
+                MotionEvent anular = MotionEvent.obtain(e);
+                anular.setAction(MotionEvent.ACTION_CANCEL);
+                v.onTouchEvent(anular); // ya no cuenta como toque
+                anular.recycle();
+            } else if (Math.abs(dy) > px(12)) {
+                vertical = true;
             }
-            irA(n);
-            v.setTranslationX(paso * v.getWidth() / 3f);
-            v.setAlpha(0.3f);
-            v.animate().translationX(0).alpha(1f).setDuration(180);
+        }
+        if (!arrastrando) return false;
+        int paso = dx < 0 ? 1 : -1;
+        int n = categoria + paso;
+        boolean hay = n >= 0 && n <= 8
+            && (n != 0 || !recientes().isEmpty());
+        if (accion == MotionEvent.ACTION_MOVE) {
+            v.setTranslationX(hay ? dx : dx / 4);
             return true;
         }
-        return false;
+        if (accion != MotionEvent.ACTION_UP
+                && accion != MotionEvent.ACTION_CANCEL) return true;
+        arrastrando = false;
+        boolean rapido = Math.abs(dx) > px(30)
+            && e.getEventTime() - toqueHora < 250;
+        if (accion == MotionEvent.ACTION_UP && hay
+                && (rapido || Math.abs(dx) > v.getWidth() / 4f)) {
+            v.animate().translationX(-paso * v.getWidth()).alpha(0.3f)
+                .setDuration(110).withEndAction(() -> {
+                    irA(n);
+                    v.setTranslationX(paso * v.getWidth());
+                    v.animate().translationX(0).alpha(1f).setDuration(160);
+                });
+        } else {
+            v.animate().translationX(0).setDuration(160);
+        }
+        return true;
     }
 
     // una sola lista para deslizar; cada categoría empieza en fila nueva
@@ -255,6 +283,7 @@ public class TecladoExtras extends TecladoCorrector {
 
     // el reloj muestra solo los recientes; los demás, la lista completa
     private void irA(int n) {
+        moviendoLista = false;
         llenarRejilla(n == 0);
         // sin reiniciar el adaptador, la rejilla ignora el salto y
         // se queda donde estaba
@@ -385,6 +414,7 @@ public class TecladoExtras extends TecladoCorrector {
                 TextView t = vieja == null ? texto("", 25) : (TextView) vieja;
                 t.setPadding(0, px(5), 0, px(5));
                 t.setGravity(Gravity.CENTER);
+                t.setHeight(px(44));
                 String e = getItem(i);
                 t.setText(preferido(e));
                 boolean conTonos =
@@ -405,12 +435,14 @@ public class TecladoExtras extends TecladoCorrector {
         rejilla.setOnTouchListener(this::deslizar);
         rejilla.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
-            public void onScrollStateChanged(AbsListView v, int estado) { }
+            public void onScrollStateChanged(AbsListView v, int estado) {
+                moviendoLista = estado != SCROLL_STATE_IDLE;
+            }
 
             @Override
             public void onScroll(AbsListView v, int primero, int visibles,
                     int total) {
-                if (soloRecientes || total == 0 || rayas[8] == null) return;
+                if (!moviendoLista || soloRecientes || total == 0 || rayas[8] == null) return;
                 int n = 0;
                 for (int i = 1; i < 9; i++) {
                     if (inicio[i] <= primero) n = i;
