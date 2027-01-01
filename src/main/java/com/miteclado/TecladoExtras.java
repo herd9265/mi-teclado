@@ -567,8 +567,23 @@ public class TecladoExtras extends TecladoCorrector {
         portapapeles().addPrimaryClipChangedListener(this::capturar);
     }
 
+    private static boolean esClave(int tipo) {
+        int clase = tipo & android.text.InputType.TYPE_MASK_CLASS;
+        int v = tipo & android.text.InputType.TYPE_MASK_VARIATION;
+        if (clase == android.text.InputType.TYPE_CLASS_NUMBER) {
+            return v == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        }
+        return clase == android.text.InputType.TYPE_CLASS_TEXT
+            && (v == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            || v == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            || v == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD);
+    }
+
     private void capturar() {
         if (Barra.incognito(this)) return;
+        // lo copiado desde un campo de contraseña no se guarda
+        android.view.inputmethod.EditorInfo campo = getCurrentInputEditorInfo();
+        if (campo != null && esClave(campo.inputType)) return;
         ClipData c = portapapeles().getPrimaryClip();
         if (c == null || c.getItemCount() == 0) return;
         if (c.getDescription().getExtras() != null

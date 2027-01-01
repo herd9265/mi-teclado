@@ -471,8 +471,8 @@ public class Portapapeles {
         capaMenu.removeAllViews();
         LinearLayout m = new LinearLayout(teclado);
         m.setOrientation(LinearLayout.VERTICAL);
-        m.setBackground(menuNegro ? fondo(0xFF000000, 0xFF333333)
-            : fondo(0xFF34363F, 0xFF555866));
+        // el mismo gris mate de los demás menús
+        m.setBackground(fondo(0xFF34363F, 0xFF555866));
         int corrido = menuNegro ? ancla.getWidth() : 0;
         menuNegro = false;
         m.setElevation(px(8));
