@@ -1,5 +1,6 @@
 package com.miteclado;
 
+import android.util.TypedValue;
 import java.util.function.Function;
 import java.util.function.Consumer;
 import java.util.List;
@@ -568,7 +569,6 @@ public class Portapapeles {
         campo.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
         conIcono(campo, R.drawable.ic_buscar);
         TextView borrarTodo = texto("✕", 14);
-        TextView seguir = texto("→", 18);
         HorizontalScrollView rollo = new HorizontalScrollView(teclado);
         LinearLayout fila = new LinearLayout(teclado);
         rollo.addView(fila);
@@ -578,7 +578,8 @@ public class Portapapeles {
             resultados.addView(salir, -2, -1);
             resultados.addView(rollo,
                 new LinearLayout.LayoutParams(0, -1, 1));
-            e.addView(resultados, new LinearLayout.LayoutParams(-1, 0, 1));
+            e.addView(resultados,
+                new LinearLayout.LayoutParams(-1, 0, 1.3f));
             campo.setBackground(null);
             uno.setBackground(fondo(0xFF2A2C33, 0));
             uno.addView(campo,
@@ -586,12 +587,10 @@ public class Portapapeles {
             uno.addView(borrarTodo);
             LinearLayout abajo = new LinearLayout(teclado);
             abajo.setGravity(Gravity.CENTER_VERTICAL);
-            abajo.setPadding(px(8), 0, px(4), 0);
+            abajo.setPadding(px(8), 0, px(8), 0);
             abajo.addView(uno,
-                new LinearLayout.LayoutParams(0, px(36), 1));
-            abajo.addView(seguir);
+                new LinearLayout.LayoutParams(0, px(34), 1));
             e.addView(abajo, new LinearLayout.LayoutParams(-1, 0, 1));
-            seguir.setOnClickListener(v -> cerrar()); // vuelve a las letras
         } else {
             uno.addView(salir);
             uno.addView(campo,
@@ -610,13 +609,19 @@ public class Portapapeles {
                 r.setSingleLine(true);
                 r.setEllipsize(TextUtils.TruncateAt.END);
                 r.setMaxWidth(px(200));
-                if (!deEmojis) {
+                if (deEmojis) {
+                    r.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
+                    r.setIncludeFontPadding(false);
+                    r.setPadding(px(6), 0, px(6), 0);
+                    r.setGravity(Gravity.CENTER);
+                } else {
                     r.setBackground(fondo(0xFF2A2C33, 0xFF3A3C44));
                 }
                 r.setOnClickListener(v -> alElegir.accept(s));
                 LinearLayout.LayoutParams p =
                     new LinearLayout.LayoutParams(-2, -1);
-                p.setMargins(px(4), px(3), px(2), px(3));
+                p.setMargins(px(4), deEmojis ? 0 : px(3),
+                    px(2), deEmojis ? 0 : px(3));
                 fila.addView(r, p);
             }
             if (fila.getChildCount() == 0) {

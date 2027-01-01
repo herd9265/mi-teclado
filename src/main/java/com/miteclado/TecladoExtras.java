@@ -190,6 +190,38 @@ public class TecladoExtras extends TecladoCorrector {
     private final View[] rayas = new View[9];
     private PopupWindow globoTonos;
     private boolean soloRecientes;
+    private int categoria;
+    private float toqueX, toqueY;
+
+    // deslizar a los lados pasa a la categoría siguiente o anterior
+    private boolean deslizar(View v, MotionEvent e) {
+        float dx = e.getX() - toqueX;
+        boolean lado = Math.abs(dx) > px(50)
+            && Math.abs(dx) > 1.5f * Math.abs(e.getY() - toqueY);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            toqueX = e.getX();
+            toqueY = e.getY();
+        } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+            if (Math.abs(dx) > px(20)) v.cancelLongPress();
+        } else if (e.getActionMasked() == MotionEvent.ACTION_UP && lado) {
+            // que no cuente como toque sobre un emoji
+            MotionEvent anular = MotionEvent.obtain(e);
+            anular.setAction(MotionEvent.ACTION_CANCEL);
+            v.onTouchEvent(anular);
+            anular.recycle();
+            int paso = dx < 0 ? 1 : -1;
+            int n = categoria + paso;
+            if (n < 0 || n > 8 || n == 0 && recientes().isEmpty()) {
+                return true;
+            }
+            irA(n);
+            v.setTranslationX(paso * v.getWidth() / 3f);
+            v.setAlpha(0.3f);
+            v.animate().translationX(0).alpha(1f).setDuration(180);
+            return true;
+        }
+        return false;
+    }
 
     // una sola lista para deslizar; cada categoría empieza en fila nueva
     private void llenarRejilla(boolean solo) {
@@ -214,6 +246,7 @@ public class TecladoExtras extends TecladoCorrector {
     }
 
     private void marcar(int n) {
+        categoria = n;
         for (int i = 0; i < 9; i++) {
             pestanas[i].elegir(i == n);
             rayas[i].setVisibility(i == n ? View.VISIBLE : View.INVISIBLE);
@@ -307,7 +340,11 @@ public class TecladoExtras extends TecladoCorrector {
         atras.setPadding(px(12), px(6), px(12), px(6));
         atras.setOnClickListener(v -> p.setVisibility(View.GONE));
         arriba.addView(atras);
-        TextView titulo = texto("☺ Emoji", 15);
+        TextView titulo = texto("Emoji", 15);
+        IconoEmoji cara = new IconoEmoji(1, px(20));
+        cara.elegir(true);
+        titulo.setCompoundDrawables(cara, null, null, null);
+        titulo.setCompoundDrawablePadding(px(6));
         GradientDrawable verde = new GradientDrawable();
         verde.setColor(0xFF00B57A);
         LayerDrawable subrayado =
@@ -362,6 +399,7 @@ public class TecladoExtras extends TecladoCorrector {
             mostrarTonos(v, todosEmojis.get(i));
             return true;
         });
+        rejilla.setOnTouchListener(this::deslizar);
         rejilla.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView v, int estado) { }
