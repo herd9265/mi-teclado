@@ -10,6 +10,7 @@
     </queries>
 
     <application
+        android:allowBackup="false"
         android:label="Press key"
         android:icon="@drawable/ic_app">
 
