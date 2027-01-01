@@ -42,7 +42,9 @@ public class TecladoService extends InputMethodService {
         public void run() {
             handler.removeCallbacks(this);
             SharedPreferences d = getSharedPreferences("diseno", 0);
-            boolean borde = d.getBoolean("rgbBorde", false);
+            // el interruptor "Agregar bordes" manda también sobre el RGB
+            boolean borde = d.getBoolean("rgbBorde", false)
+                && d.getBoolean("bordes", false);
             boolean tecla = d.getBoolean("rgbTecla", false);
             boolean letra = d.getBoolean("rgbTexto", false);
             if (teclas == null || !borde && !tecla && !letra) return;
@@ -437,7 +439,9 @@ public class TecladoService extends InputMethodService {
     // borde de la burbuja: el de las teclas, o 0 si no llevan
     private int bordeGlobo() {
         SharedPreferences d = getSharedPreferences("diseno", 0);
-        if (d.getBoolean("rgbBorde", false)) return tonoPulsado;
+        if (d.getBoolean("rgbBorde", false) && d.getBoolean("bordes", false)) {
+            return tonoPulsado;
+        }
         if (d.getBoolean("bordes", false)) {
             return d.getInt("colorBorde", 0xFFFFFFFF);
         }
