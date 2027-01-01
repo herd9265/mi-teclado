@@ -21,8 +21,10 @@ jobs:
           FIRMA: ${{ secrets.FIRMA }}
         run: |
           test -n "$FIRMA" || { echo "Falta el secreto FIRMA"; exit 1; }
-          mkdir -p ~/.android
-          echo "$FIRMA" | tr -d ' \r\n' | base64 -d > ~/.android/debug.keystore
+          echo "$FIRMA" | tr -d ' \r\n' | base64 -d > firma.keystore
+          # la huella debe salir igual en todas las compilaciones
+          keytool -list -v -keystore firma.keystore -storepass android \
+            -alias androiddebugkey | grep "SHA256:"
       - run: |
           mkdir -p src/main/assets
           cp src/main/emojis_es.txt src/main/assets/
