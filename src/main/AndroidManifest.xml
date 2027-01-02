@@ -12,7 +12,7 @@
     <application
         android:allowBackup="false"
         android:label="Press key"
-        android:icon="@drawable/ic_app">
+        android:icon="@drawable/ic_icono">
 
         <activity
             android:name=".Ajustes"
