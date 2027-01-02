@@ -592,6 +592,7 @@ public class TecladoExtras extends TecladoCorrector {
         CharSequence t = c.getItemAt(0).getText();
         if (t == null || t.toString().trim().isEmpty()) return;
         Portapapeles.capturar(this, t.toString());
+        sugerirCopiado(t.toString());
     }
 
     private TextView texto(String s, int tamano) {

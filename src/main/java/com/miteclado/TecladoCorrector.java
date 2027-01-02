@@ -1,5 +1,6 @@
 package com.miteclado;
 
+import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
 import android.text.InputType;
 import android.view.KeyEvent;
@@ -30,6 +31,38 @@ public class TecladoCorrector extends TecladoService {
     private volatile boolean listo = false;
     private final TextView[] huecos = new TextView[3];
     private String original, corregida;
+    private String copiado; // se ofrece un minuto, o hasta que escribas
+    private long copiadoHora;
+
+    void sugerirCopiado(String t) {
+        copiado = t;
+        copiadoHora = System.currentTimeMillis();
+        sugerir();
+    }
+
+    private void mostrarCopiado() {
+        boolean si = copiado != null && !privado()
+            && System.currentTimeMillis() - copiadoHora < 60_000;
+        for (int i = 0; i < huecos.length; i++) {
+            huecos[i].setTag(null);
+            huecos[i].setBackground(null);
+            huecos[i].setCompoundDrawables(null, null, null, null);
+            if (si) huecos[i].setText("");
+        }
+        if (!si) return;
+        TextView h = huecos[1];
+        float dp = getResources().getDisplayMetrics().density;
+        String corto = copiado.trim().replace('\n', ' ');
+        h.setText(corto.length() > 14 ? corto.substring(0, 14) + "…" : corto);
+        h.setTag("copiado");
+        GradientDrawable pastilla = new GradientDrawable();
+        pastilla.setColor(0xFF34363F);
+        pastilla.setCornerRadius(16 * dp);
+        h.setBackground(pastilla);
+        h.setPadding(Math.round(10 * dp), 0, Math.round(10 * dp), 0);
+        h.setCompoundDrawables(Temas.dibujo(this, R.drawable.ic_portapapeles,
+            0xFFFFFFFF, 16), null, null, null);
+    }
 
     @Override
     public void onCreate() {
@@ -323,6 +356,7 @@ public class TecladoCorrector extends TecladoService {
 
             @Override
             public boolean commitText(CharSequence texto, int pos) {
+                copiado = null; // al escribir se quita lo copiado
                 String s = texto.toString();
                 original = null;
                 if (!s.isEmpty() && " .,;:!?\n".indexOf(s.charAt(0)) >= 0
@@ -339,7 +373,7 @@ public class TecladoCorrector extends TecladoService {
                                 && cuenta(escrita) < 5000
                                 && memoria().getInt(escrita, 0) < 3) {
                             for (TextView hueco : huecos) {
-                                if (hueco == null) continue;
+                                if (hueco == null || hueco.getTag() != null) continue;
                                 String idea = hueco.getText().toString();
                                 if (!idea.isEmpty() && !idea.startsWith("↶")
                                         && !idea.equalsIgnoreCase(palabra)) {
@@ -377,6 +411,7 @@ public class TecladoCorrector extends TecladoService {
             huecos[i].setTextColor(0xFFFFFFFF);
             huecos[i].setTextSize(17);
             huecos[i].setGravity(Gravity.CENTER);
+            huecos[i].setSingleLine(true);
             huecos[i].setOnClickListener(v -> elegir((TextView) v));
             barra.addView(huecos[i],
                 new LinearLayout.LayoutParams(0, -1, 1));
@@ -464,12 +499,20 @@ public class TecladoCorrector extends TecladoService {
             huecos[i].setTextColor(i < lista.length && lista[i].equals(verde)
                 ? 0xFF00D690 : 0xFFFFFFFF);
         }
+        mostrarCopiado();
     }
 
     private void elegir(TextView v) {
         InputConnection ic = super.getCurrentInputConnection();
         String s = v.getText().toString();
         if (ic == null || s.isEmpty()) return;
+        if (v.getTag() != null && copiado != null) {
+            String pegar = copiado;
+            copiado = null;
+            ic.commitText(pegar, 1);
+            sugerir();
+            return;
+        }
         if (s.startsWith("↶ ")) {
             String vieja = original;
             memoria().edit().putInt(vieja.toLowerCase(), 1)

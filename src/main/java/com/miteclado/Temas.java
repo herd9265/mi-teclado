@@ -136,6 +136,7 @@ public class Temas {
 
     // deja el editor como nuevo y recuerda lo que había
     private static void empezar(Activity a) {
+        editando = null;
         // la copia se guarda en disco: sobrevive a un cierre forzado
         SharedPreferences.Editor previo = previo(a).edit().clear();
         java.util.Map<String, ?> actual = datos(a).getAll();
@@ -164,6 +165,7 @@ public class Temas {
 
     // si se sale sin guardar, vuelve el diseño que estaba puesto
     static void cancelar(Context a) {
+        editando = null;
         if (!previo(a).getBoolean("activo", false)) return;
         java.util.Map<String, ?> anterior = previo(a).getAll();
         File copia = new File(a.getFilesDir(), "fondo_anterior");
@@ -573,12 +575,16 @@ public class Temas {
         try {
             SharedPreferences d = datos(a);
             JSONArray lista = guardados(a);
-            String id = "tema_" + System.currentTimeMillis();
+            // al editar se reemplaza el mismo tema
+            String id = editando != null ? editando
+                : "tema_" + System.currentTimeMillis();
             boolean imagen = d.getBoolean("imagen", true)
                 && new File(a.getFilesDir(), "fondo").exists();
             if (imagen) {
                 copiar(new File(a.getFilesDir(), "fondo"),
                     new File(a.getFilesDir(), id));
+            } else {
+                new File(a.getFilesDir(), id).delete();
             }
             JSONObject t = new JSONObject();
             t.put("id", id);
@@ -591,7 +597,14 @@ public class Temas {
                 Object v = d.getAll().get(k);
                 if (v != null) t.put(k, v);
             }
-            lista.put(t);
+            int puesto = lista.length();
+            for (int i = 0; i < lista.length(); i++) {
+                if (lista.getJSONObject(i).optString("id").equals(id)) {
+                    puesto = i;
+                }
+            }
+            lista.put(puesto, t);
+            editando = null;
             a.getSharedPreferences("temas", 0).edit()
                 .putString("lista", lista.toString()).apply();
             d.edit().putString("tema", id).apply();
@@ -633,6 +646,8 @@ public class Temas {
         }
     }
 
+    static String editando; // id del tema que se está editando
+
     private static void tuyos(Activity a, LinearLayout lista, int letra,
             Runnable repintar) {
         JSONArray todos = guardados(a);
@@ -663,6 +678,20 @@ public class Temas {
                     .show();
                 return true;
             });
+            // lápiz junto al círculo: editar este tema
+            ImageView lapiz = new ImageView(a);
+            lapiz.setImageDrawable(dibujo(a, R.drawable.ic_lapiz, letra, 20));
+            lapiz.setPadding(px(a, 6), px(a, 10), px(a, 10), px(a, 10));
+            lapiz.setOnClickListener(v -> {
+                empezar(a);
+                usar(a, t); // el editor arranca con el diseño del tema
+                editando = id;
+                nuevo = true;
+                repintar.run();
+            });
+            LinearLayout pie =
+                (LinearLayout) ((LinearLayout) carta).getChildAt(1);
+            pie.addView(lapiz, 1);
             registrar(id, carta);
             poner(a, lista, carta);
         }

@@ -392,7 +392,9 @@ public class Ajustes extends Activity {
 
         boolean anadir = n == 1 && Idiomas.anadiendo;
         TextView titulo = texto((anadir ? "Añadir idiomas"
-                : n == 3 && Temas.nuevo ? "Tema nuevo" : titulos[n]),
+                : n == 3 && Temas.nuevo
+                    ? Temas.editando != null ? "Editar tema" : "Tema nuevo"
+                    : titulos[n]),
             25, letra);
         titulo.setPadding(dp(8), 0, dp(8), 0);
         titulo.setSingleLine(true);

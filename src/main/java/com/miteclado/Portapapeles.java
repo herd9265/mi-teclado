@@ -115,15 +115,17 @@ public class Portapapeles {
         try {
             JSONObject d = leer(c);
             JSONArray viejos = d.getJSONArray("items");
-            JSONObject nuevo = item(texto);
             for (int i = 0; i < viejos.length(); i++) {
                 JSONObject o = viejos.getJSONObject(i);
-                if (o.getString("t").equals(texto)) {
-                    nuevo = o;
-                    viejos.remove(i);
-                    break;
+                if (o.getString("t").trim().equals(texto.trim())) {
+                    // ya está: no se copia ni se mueve; solo vuelve a
+                    // contar su hora para que no se borre recién copiado
+                    o.put("h", System.currentTimeMillis());
+                    guardar(c, d);
+                    return;
                 }
             }
+            JSONObject nuevo = item(texto);
             nuevo.put("h", System.currentTimeMillis());
             JSONArray items = new JSONArray().put(nuevo);
             int sueltos = 0;
