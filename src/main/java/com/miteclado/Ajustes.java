@@ -62,6 +62,12 @@ public class Ajustes extends Activity {
         Ajustador.datos(this)
             .registerOnSharedPreferenceChangeListener(alAceptar);
         mostrar(pagina);
+        // solo al abrir la app desde su icono, no al volver ni desde el menú
+        if (estado == null
+                && Intent.ACTION_MAIN.equals(getIntent().getAction())
+                && !getIntent().hasExtra("pagina")) {
+            Entrada.mostrar(this, fondo, letra);
+        }
     }
 
     private boolean pidioActivar, pidioElegir, enAjustes;
