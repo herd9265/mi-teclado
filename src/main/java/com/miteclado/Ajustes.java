@@ -562,6 +562,7 @@ public class Ajustes extends Activity {
                 "Dos espacios seguidos escriben un punto.");
             interruptor("cursor", true, "Control del cursor",
                 "Desliza sobre el espacio para mover el cursor.");
+            escrituraConGestos();
             opcion("Borrar datos de escritura", v ->
                 new AlertDialog.Builder(this)
                     .setTitle("¿Borrar las palabras aprendidas?")
@@ -674,6 +675,29 @@ public class Ajustes extends Activity {
             public void onStopTrackingTouch(SeekBar b) { }
         });
         lista.addView(control, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void escrituraConGestos() {
+        SharedPreferences datos = getSharedPreferences("diseno", 0);
+        String[] nombres = {"Desactivada", "Flujo", "Gestos"};
+        String[] opciones = {"Desactivada",
+            "Flujo\nDesliza de letra a letra para escribir palabras.",
+            "Gestos\nDesliza a la izquierda para borrar una palabra, "
+                + "o hacia abajo para ocultar el teclado."};
+        TextView t = texto("Escritura con gestos\n"
+            + nombres[datos.getInt("gesto", 0)], 16, letra);
+        t.setPadding(dp(20), dp(12), dp(20), dp(12));
+        t.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Escritura con gestos")
+            .setSingleChoiceItems(opciones, datos.getInt("gesto", 0),
+                (d, i) -> {
+                    datos.edit().putInt("gesto", i).apply();
+                    t.setText("Escritura con gestos\n" + nombres[i]);
+                    d.dismiss();
+                })
+            .setNegativeButton("Cancelar", null)
+            .show());
+        lista.addView(t, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void interruptor(String clave, boolean inicial,

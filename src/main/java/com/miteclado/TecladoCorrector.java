@@ -189,6 +189,13 @@ public class TecladoCorrector extends TecladoService {
         return Character.toUpperCase(p.charAt(0)) + p.substring(1);
     }
 
+    // la palabra que corresponde al recorrido del dedo, o null
+    String deFlujo(java.util.Map<Character, float[]> teclas, float ancho,
+            java.util.List<float[]> dedo) {
+        return listo ? Flujo.mejor(palabras, planas, cuentas, teclas,
+            ancho, dedo) : null;
+    }
+
     private int cuenta(String p) {
         return cuentas.getOrDefault(p, 0);
     }

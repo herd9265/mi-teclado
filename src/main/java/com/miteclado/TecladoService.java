@@ -344,6 +344,47 @@ public class TecladoService extends InputMethodService {
         pintar();
     }
 
+    // escribe la palabra deslizada, con su espacio y mayúscula
+    void escribirDeslizada(String palabra) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (fijo) palabra = palabra.toUpperCase();
+        else if (mayus) {
+            palabra = Character.toUpperCase(palabra.charAt(0))
+                + palabra.substring(1);
+        }
+        CharSequence antes = ic.getTextBeforeCursor(1, 0);
+        if (antes != null && antes.length() > 0
+                && !Character.isWhitespace(antes.charAt(0))
+                && "¿¡(\"".indexOf(antes.charAt(0)) < 0) {
+            ic.commitText(" ", 1);
+        }
+        ic.commitText(palabra, 1);
+        if (mayus && !fijo) {
+            mayus = false;
+            refrescar();
+        }
+    }
+
+    View filasDeTeclas() {
+        return teclas;
+    }
+
+    void borrarPalabra() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (!TextUtils.isEmpty(ic.getSelectedText(0))) {
+            ic.commitText("", 1);
+            return;
+        }
+        CharSequence antes = ic.getTextBeforeCursor(40, 0);
+        if (antes == null || antes.length() == 0) return;
+        int i = antes.length();
+        while (i > 0 && Character.isWhitespace(antes.charAt(i - 1))) i--;
+        while (i > 0 && !Character.isWhitespace(antes.charAt(i - 1))) i--;
+        ic.deleteSurroundingText(antes.length() - i, 0);
+    }
+
     private void pintar() {
         // con texto muy grande el teclado nunca baja de "Grande"
         int base = Math.max(Diseno.alto(this),

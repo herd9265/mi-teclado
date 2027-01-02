@@ -657,6 +657,39 @@ public class TecladoExtras extends TecladoCorrector {
         FrameLayout capa = new FrameLayout(this) {
             private float inicio;
             private boolean enEspacio, moviendo;
+            private final Gestos gestos = new Gestos(TecladoExtras.this,
+                    new Gestos.Accion() {
+                @Override
+                public void palabra(java.util.Map<Character, float[]> t,
+                        float ancho, List<float[]> dedo) {
+                    String p = deFlujo(t, ancho, dedo);
+                    if (p != null) escribirDeslizada(p);
+                }
+
+                @Override
+                public void borrarPalabra() {
+                    TecladoExtras.this.borrarPalabra();
+                }
+
+                @Override
+                public void ocultar() {
+                    requestHideSelf(0);
+                }
+            });
+
+            // solo sobre el teclado normal, sin paneles encima
+            private boolean libre() {
+                return ajustador.getVisibility() != View.VISIBLE
+                    && panel.getVisibility() != View.VISIBLE
+                    && !herramientas.abierto()
+                    && panelEmojis.getVisibility() != View.VISIBLE;
+            }
+
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas c) {
+                super.dispatchDraw(c);
+                gestos.dibujar(c, this);
+            }
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent e) {
@@ -674,11 +707,17 @@ public class TecladoExtras extends TecladoCorrector {
                     moviendo = true;
                     inicio = e.getX();
                 }
-                return moviendo;
+                int modo = libre() ? getSharedPreferences("diseno", 0)
+                    .getInt("gesto", 0) : 0;
+                return gestos.mirar(e, modo, filasDeTeclas()) || moviendo;
             }
 
             @Override
             public boolean onTouchEvent(MotionEvent e) {
+                if (gestos.activo()) {
+                    gestos.seguir(e, this);
+                    return true;
+                }
                 if (moviendo
                         && e.getActionMasked() == MotionEvent.ACTION_MOVE) {
                     while (Math.abs(e.getX() - inicio) >= px(12)) {
