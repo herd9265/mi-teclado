@@ -351,13 +351,25 @@ public class TecladoService extends InputMethodService {
         int[] libre = Ajustador.medidas(this);
         int alto = dp(libre[0] > 0 ? libre[0]
             : base + (opcion("grande", false) ? 40 : 0));
-        altoFila = alto / filas().length;
+        // límites: ninguna combinación deja filas aplastadas, un teclado
+        // que tape la pantalla (en horizontal) ni uno demasiado angosto
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int filas = filas().length;
+        alto = Math.max(filas * dp(34),
+            Math.min(alto, Math.round(m.heightPixels * 0.55f)));
+        altoFila = alto / filas;
         int modo = Ajustador.datos(this).getInt("modoTeclado", 0);
         if (modo == 1) {
             boolean izquierda =
                 Ajustador.datos(this).getBoolean("manoIzq", false);
             libre[1] = izquierda ? 0 : 80;
             libre[2] = izquierda ? 80 : 0;
+        }
+        int sobra = Math.max(0, Math.round(m.widthPixels / m.density) - 260);
+        if (libre[1] + libre[2] > sobra) {
+            int total = libre[1] + libre[2];
+            libre[1] = libre[1] * sobra / total;
+            libre[2] = libre[2] * sobra / total;
         }
         medir(Math.round(alto / getResources().getDisplayMetrics().density),
             libre[1], libre[2], libre[3]);
@@ -495,7 +507,7 @@ public class TecladoService extends InputMethodService {
     }
 
     private View tecla(String k) {
-        TextView t = new TextView(this);
+        Tecla t = new Tecla(this);
         String texto = mayus && k.length() == 1 ? k.toUpperCase() : k;
         String atajo = atajo(k);
 
@@ -513,9 +525,12 @@ public class TecladoService extends InputMethodService {
         float deseado = escala * (k.codePointCount(0, k.length()) > 1 ? 14
             : opcion("grande", false) ? 27 : 22);
         deseado *= Temas.escalaTexto(this);
-        float cabe = (altoFila - dp(8)) / (atajo == null ? 1.45f : 2f);
-        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-            Math.min(deseado, cabe));
+        // la tecla lo reduce sola si no le cabe
+        t.deseado = deseado;
+        t.lineas = atajo == null ? 1 : 2;
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, deseado);
+        // sombra para leer las letras sobre fotos y videos claros
+        if (opcion("imagen", true)) t.setShadowLayer(dp(3), 0, 0, 0xE6000000);
         t.setGravity(Gravity.CENTER);
 
         GradientDrawable forma = new GradientDrawable();
